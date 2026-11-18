@@ -18,55 +18,72 @@ class GastoFijoController extends Controller
     /**
      * Lista los gastos fijos y el estado de los pagos del mes actual.
      */
-    public function index(ServicioGastosFijos $servicio): View
+    public function index(Request $request, ServicioGastosFijos $servicio): View
     {
-        $usuario = auth()->user();
-        $fecha = Carbon::today();
-        $periodo = $fecha->format('Y-m');
+        $usuario = $request->user();
 
-        // Generar los pagos del mes sin duplicarlos y actualizar vencimientos.
+        $filtros = $request->validate([
+            'estado' => ['nullable', 'in:pagado,pendiente,vencido,inactivo'],
+            'categoria_id' => ['nullable', 'integer', 'exists:categorias,id'],
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        // Fijamos el periodo siempre al mes actual
+        $periodo = now()->format('Y-m');
+        $fecha = now();
+
+        // Regenera pagos del período actual
         $servicio->generarPagosDelPeriodo($usuario, $fecha);
         $servicio->marcarVencidos($usuario, $fecha);
 
-        // Consultar exclusivamente los gastos fijos del usuario autenticado.
-        $gastosFijos = GastoFijo::delUsuario((int) $usuario->id)
+        $consulta = GastoFijo::delUsuario((int) $usuario->id)
             ->with([
                 'categoria',
-                'pagos' => function ($consulta) use ($periodo) {
-                    $consulta->where('periodo', $periodo);
-                },
-            ])
+                'pagos' => fn($q) => $q->where('periodo', $periodo),
+            ]);
+
+        if (!empty($filtros['categoria_id'])) {
+            $consulta->where('categoria_id', $filtros['categoria_id']);
+        }
+
+        if (!empty($filtros['q'])) {
+            $consulta->where(function ($q) use ($filtros) {
+                $q->where('nombre', 'like', '%' . $filtros['q'] . '%')
+                    ->orWhere('descripcion', 'like', '%' . $filtros['q'] . '%');
+            });
+        }
+
+        // Filtro por estado
+        if (!empty($filtros['estado'])) {
+            if ($filtros['estado'] === 'inactivo') {
+                $consulta->where('activo', false);
+            } else {
+                $consulta->where('activo', true)
+                    ->whereHas('pagos', function ($q) use ($periodo, $filtros) {
+                        $q->where('periodo', $periodo)
+                            ->where('estado', $filtros['estado']);
+                    });
+            }
+        }
+
+        $gastosFijos = $consulta
             ->orderBy('dia_vencimiento')
             ->get();
 
-        $pagos = $gastosFijos
-            ->pluck('pagos')
-            ->flatten();
+        $pagos = $gastosFijos->pluck('pagos')->flatten();
 
         $resumen = [
-            [
-                'titulo' => 'Pagados',
-                'cantidad' => $pagos->where('estado', 'pagado')->count(),
-                'estado' => 'pagado',
-            ],
-            [
-                'titulo' => 'Próximos y pendientes',
-                'cantidad' => $pagos->where('estado', 'pendiente')->count(),
-                'estado' => 'pendiente',
-            ],
-            [
-                'titulo' => 'Vencidos',
-                'cantidad' => $pagos->where('estado', 'vencido')->count(),
-                'estado' => 'vencido',
-            ],
+            ['titulo' => 'Pagados', 'cantidad' => $pagos->where('estado', 'pagado')->count(), 'estado' => 'pagado'],
+            ['titulo' => 'Próximos y pendientes', 'cantidad' => $pagos->where('estado', 'pendiente')->count(), 'estado' => 'pendiente'],
+            ['titulo' => 'Vencidos', 'cantidad' => $pagos->where('estado', 'vencido')->count(), 'estado' => 'vencido'],
         ];
 
-        // Mostrar categorías del sistema y categorías propias.
         $categorias = Categoria::query()
-            ->where(function ($consulta) use ($usuario) {
-                $consulta->whereNull('user_id')
+            ->where(function ($q) use ($usuario) {
+                $q->whereNull('user_id')
                     ->orWhere('user_id', $usuario->id);
             })
+            ->where('activa', true)
             ->orderBy('nombre')
             ->get();
 
@@ -74,7 +91,8 @@ class GastoFijoController extends Controller
             'gastosFijos',
             'categorias',
             'resumen',
-            'periodo'
+            'periodo',
+            'filtros'
         ));
     }
 

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use App\Notifications\RestablecerContrasena;
 use Illuminate\Notifications\Notifiable;
+use App\Models\Ingreso;
 
 /**
  * Usuario de Cuentas Claras. REEMPLAZA al User.php que trae Laravel.
@@ -80,6 +81,11 @@ class User extends Authenticatable
     {
         return $this->last_login_at !== null
             && $this->last_login_ip !== $ip;
+    }
+
+    public function ingresos(): HasMany
+    {
+        return $this->hasMany(Ingreso::class);
     }
 
     /**

@@ -8,64 +8,119 @@ use App\Models\Informe;
 use App\Models\PagoGastoFijo;
 use App\Models\User;
 use App\Services\GeneradorInforme;
+use App\Services\ServicioIngresos;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class InformeController extends Controller
 {
+
+    /**
+     * Histórico mensual (12 meses) con ingresos y gastos totales por mes.
+     * Gastos = variables + fijos pagados.
+     *
+     * @return array<int, array{mes:string, ingresos:int, gastos:int}>
+     */
+    private function historicoMensual(User $usuario, int $meses, ServicioIngresos $ingresos): array
+    {
+        $resultado = [];
+        $hoy = now()->startOfMonth();
+
+        for ($i = $meses - 1; $i >= 0; $i--) {
+            $m = $hoy->copy()->subMonths($i);
+            $inicio = $m->copy()->startOfMonth()->toDateString();
+            $fin = $m->copy()->endOfMonth()->toDateString();
+
+            $ing = $ingresos->ingresoTotalDelMes($usuario, $m);
+
+            $gVariables = (int) Gasto::delUsuario((int) $usuario->id)
+                ->delPeriodo($m->year, $m->month)
+                ->sum('monto');
+
+            $gFijos = (int) PagoGastoFijo::delUsuario((int) $usuario->id)
+                ->where('estado', 'pagado')
+                ->whereBetween('fecha_pago', [$inicio, $fin])
+                ->sum('monto');
+
+            $resultado[] = [
+                'mes' => $m->locale('es')->translatedFormat('M Y'),
+                'ingresos' => $ing,
+                'gastos' => $gVariables + $gFijos,
+            ];
+        }
+
+        return $resultado;
+    }
+    /**
+     * Muestra el informe calculado para el mes seleccionado.
+     */
     /**
      * Muestra el informe calculado para el mes seleccionado.
      */
     public function mes(Request $request, GeneradorInforme $generador)
-{
-    $datos = $request->validate([
-        'mes' => ['nullable', 'date_format:Y-m'],
-    ]);
+    {
+        $datos = $request->validate([
+            'mes' => ['nullable', 'date_format:Y-m'],
+        ]);
 
-    $mes = $datos['mes'] ?? now()->format('Y-m');
-    $fecha = Carbon::createFromFormat('!Y-m', $mes);
+        $mes = $datos['mes'] ?? now()->format('Y-m');
+        $fecha = Carbon::createFromFormat('!Y-m', $mes);
 
-    $usuario = $request->user();
+        $usuario = $request->user();
+        $informeDisponible = $fecha->lt(now()->startOfMonth());
 
-    // Solo se pueden consultar meses que ya terminaron.
-    $informeDisponible = $fecha->lt(now()->startOfMonth());
+        if ($informeDisponible) {
+            $resultado = $this->calcularMes($usuario, $fecha, $generador);
+            $informe = $resultado['calculos']['bloques'];
+            $detalle = $resultado['detalle'];
+            $resumen = $resultado['calculos'];
+            $gastosHormiga = $resultado['gastosHormiga'];
+            $desglose = $resultado['desglose'];
 
-    if ($informeDisponible) {
-        $resultado = $this->calcularMes($usuario, $fecha, $generador);
+            $informeGuardado = $usuario->informes()
+                ->where('anio', $fecha->year)
+                ->where('mes', $fecha->month)
+                ->exists();
 
-        $informe = $resultado['calculos']['bloques'];
-        $detalle = $resultado['detalle'];
-        $resumen = $resultado['calculos'];
-        $gastosHormiga = $resultado['gastosHormiga'];
+            // NUEVO: histórico de 12 meses con ingresos y gastos para la gráfica.
+            $historicoMensual = $this->historicoMensual(
+                $usuario,
+                12,
+                app(ServicioIngresos::class)
+            );
+        } else {
+            $informe = [];
+            $detalle = [];
+            $resumen = [];
+            $gastosHormiga = [
+                'total' => 0,
+                'cantidad' => 0,
+                'promedio' => 0,
+                'detalle' => collect(),
+            ];
+            $desglose = [
+                'base' => (int) ($usuario->ingreso_mensual ?? 0),
+                'adicionales' => 0,
+                'total' => (int) ($usuario->ingreso_mensual ?? 0),
+            ];
+            $informeGuardado = false;
+            $historicoMensual = [];
+        }
 
-        $informeGuardado = $usuario->informes()
-            ->where('anio', $fecha->year)
-            ->where('mes', $fecha->month)
-            ->exists();
-    } else {
-        $informe = [];
-        $detalle = [];
-        $resumen = [];
-        $gastosHormiga = [
-            'total' => 0,
-            'cantidad' => 0,
-            'promedio' => 0,
-            'detalle' => collect(),
-        ];
-        $informeGuardado = false;
+        return view('app.informes.actual', [
+            'informe' => $informe,
+            'detalle' => $detalle,
+            'resumen' => $resumen,
+            'mesSeleccionado' => $mes,
+            'informeGuardado' => $informeGuardado,
+            'gastosHormiga' => $gastosHormiga,
+            'informeDisponible' => $informeDisponible,
+            'ingresoBase' => $desglose['base'],
+            'ingresoAdicional' => $desglose['adicionales'],
+            'historicoMensual' => $historicoMensual,
+        ]);
     }
-
-    return view('app.informes.actual', [
-        'informe' => $informe,
-        'detalle' => $detalle,
-        'resumen' => $resumen,
-        'mesSeleccionado' => $mes,
-        'informeGuardado' => $informeGuardado,
-        'gastosHormiga' => $gastosHormiga,
-        'informeDisponible' => $informeDisponible,
-    ]);
-}
 
     /**
      * Guarda una fotografía del informe mensual.
@@ -78,16 +133,20 @@ class InformeController extends Controller
 
         $usuario = $request->user();
         $fecha = Carbon::createFromFormat('!Y-m', $datos['mes']);
-        if (!$fecha->lt(now()->startOfMonth())) {
-    return redirect()
-        ->route('informes.actual', ['mes' => $datos['mes']])
-        ->with('error', 'El informe estará disponible cuando termine el mes seleccionado.');
-}
 
-        if ((int) ($usuario->ingreso_mensual ?? 0) <= 0) {
+        if (!$fecha->lt(now()->startOfMonth())) {
+            return redirect()
+                ->route('informes.actual', ['mes' => $datos['mes']])
+                ->with('error', 'El informe estará disponible cuando termine el mes seleccionado.');
+        }
+
+        // Ingreso TOTAL del mes (base + adicionales).
+        $desglose = app(ServicioIngresos::class)->desgloseDelMes($usuario, $fecha);
+
+        if ($desglose['total'] <= 0) {
             return back()->with(
                 'error',
-                'Registra tu ingreso mensual antes de guardar el informe.'
+                'Registra tu ingreso mensual o algún ingreso adicional antes de guardar el informe.'
             );
         }
 
@@ -104,16 +163,13 @@ class InformeController extends Controller
 
         $resultado = $this->calcularMes($usuario, $fecha, $generador);
 
-        DB::transaction(function () use (
-            $usuario,
-            $fecha,
-            $resultado
-        ) {
+        DB::transaction(function () use ($usuario, $fecha, $resultado, $desglose) {
             $informeGuardado = Informe::create([
                 'user_id' => $usuario->id,
                 'anio' => $fecha->year,
                 'mes' => $fecha->month,
-                'ingreso' => $usuario->ingreso_mensual,
+                'ingreso' => $desglose['total'],          // total = base + adicionales
+                'ingresos_adicionales' => $desglose['adicionales'],    // desglose para la foto
                 'total_gastado' => $resultado['calculos']['total_gastado'],
             ]);
 
@@ -127,10 +183,9 @@ class InformeController extends Controller
                     default => 0,
                 };
 
-                $porcentajeReal = round(
-                    ($item['monto_gastado'] / $usuario->ingreso_mensual) * 100,
-                    2
-                );
+                $porcentajeReal = $desglose['total'] > 0
+                    ? round(($item['monto_gastado'] / $desglose['total']) * 100, 2)
+                    : 0;
 
                 $excede = isset($resultado['calculos']['bloques'][$bloque])
                     && $resultado['calculos']['bloques'][$bloque]['estado'] === 'excede';
@@ -152,7 +207,6 @@ class InformeController extends Controller
             ->with('exito', 'El informe mensual se guardó correctamente.');
     }
 
-    
     /**
      * Muestra el historial del usuario autenticado con filtros.
      */
@@ -193,7 +247,6 @@ class InformeController extends Controller
         ]);
     }
 
-
     /**
      * Abre una fotografía histórica sin recalcularla con los gastos actuales.
      */
@@ -224,12 +277,18 @@ class InformeController extends Controller
             $totalesPorBloque[$bloque] += (int) $item->monto_gastado;
         }
 
-        // Identificar gastos hormiga según su frecuencia e impacto mensual.
-
+        // informe.ingreso YA es el TOTAL (base + adicionales).
         $calculos = $generador->generar(
             (int) $informeGuardado->ingreso,
             $totalesPorBloque
         );
+
+        // Desglose para mostrar en la cabecera del informe histórico.
+        $adicionales = (int) ($informeGuardado->ingresos_adicionales ?? 0);
+        $base = (int) $informeGuardado->ingreso - $adicionales;
+
+        $calculos['ingreso_base'] = $base;
+        $calculos['ingreso_adicional'] = $adicionales;
 
         $detalle = $informeGuardado->detalles->map(function ($item) {
             return [
@@ -247,18 +306,20 @@ class InformeController extends Controller
             'informe' => $calculos['bloques'],
             'detalle' => $detalle,
             'resumen' => $calculos,
-            'mesSeleccionado' => sprintf(
-                '%04d-%02d',
-                $informeGuardado->anio,
-                $informeGuardado->mes
-            ),
+            'mesSeleccionado' => sprintf('%04d-%02d', $informeGuardado->anio, $informeGuardado->mes),
             'informeGuardado' => true,
             'informeDisponible' => true,
             'esHistorico' => true,
             'fechaGuardado' => $informeGuardado->created_at,
+            'ingresoBase' => $base,
+            'ingresoAdicional' => $adicionales,
+            'historicoMensual' => $this->historicoMensual(
+                $request->user(),
+                12,
+                app(ServicioIngresos::class)
+            ),
         ]);
     }
-
     /**
      * Exporta el informe del mes seleccionado a CSV.
      */
@@ -329,8 +390,7 @@ class InformeController extends Controller
 
         foreach ($detalle as $item) {
             if (isset($bloques[$item['bloque']])) {
-                $bloques[$item['bloque']]['monto_real'] +=
-                    $item['monto_gastado'];
+                $bloques[$item['bloque']]['monto_real'] += $item['monto_gastado'];
             }
         }
 
@@ -343,8 +403,12 @@ class InformeController extends Controller
         }
         unset($bloque);
 
+        $adicionales = (int) ($guardado->ingresos_adicionales ?? 0);
+
         $resumen = [
             'ingreso' => $ingreso,
+            'ingreso_base' => $ingreso - $adicionales,
+            'ingreso_adicional' => $adicionales,
             'total_gastado' => (int) $guardado->total_gastado,
             'saldo_disponible' => $ingreso - (int) $guardado->total_gastado,
         ];
@@ -368,18 +432,16 @@ class InformeController extends Controller
         array $resumen,
         string $nombreArchivo
     ) {
-        return response()->streamDownload(function () use (
-            $bloques,
-            $detalle,
-            $resumen
-        ) {
+        return response()->streamDownload(function () use ($bloques, $detalle, $resumen) {
             $salida = fopen('php://output', 'w');
 
             // BOM para facilitar la lectura de tildes en Excel.
             fwrite($salida, "\xEF\xBB\xBF");
 
             fputcsv($salida, ['Informe 50/30/20'], ';');
-            fputcsv($salida, ['Ingreso mensual', $resumen['ingreso'] ?? 0], ';');
+            fputcsv($salida, ['Ingreso base', $resumen['ingreso_base'] ?? 0], ';');
+            fputcsv($salida, ['Ingresos adicionales', $resumen['ingreso_adicional'] ?? 0], ';');
+            fputcsv($salida, ['Ingreso total', $resumen['ingreso'] ?? 0], ';');
             fputcsv($salida, ['Total gastado', $resumen['total_gastado'] ?? 0], ';');
             fputcsv($salida, ['Saldo disponible', $resumen['saldo_disponible'] ?? 0], ';');
             fputcsv($salida, [], ';');
@@ -512,8 +574,7 @@ class InformeController extends Controller
             if (isset($bloques[$clave])) {
                 $bloques[$clave]['monto_real'] += $item['monto_gastado'];
             } else {
-                $bloques['sin_clasificar']['monto_real'] +=
-                    $item['monto_gastado'];
+                $bloques['sin_clasificar']['monto_real'] += $item['monto_gastado'];
             }
         }
 
@@ -526,6 +587,8 @@ class InformeController extends Controller
         }
         unset($bloque);
 
+        $adicionales = (int) ($guardado->ingresos_adicionales ?? 0);
+
         $mes = sprintf('%04d-%02d', $guardado->anio, $guardado->mes);
 
         return response()->view('app.informes.exportar-word', [
@@ -533,6 +596,8 @@ class InformeController extends Controller
             'detalle' => $detalle,
             'resumen' => [
                 'ingreso' => $ingreso,
+                'ingreso_base' => $ingreso - $adicionales,
+                'ingreso_adicional' => $adicionales,
                 'total_gastado' => (int) $guardado->total_gastado,
                 'saldo_disponible' => $ingreso - (int) $guardado->total_gastado,
             ],
@@ -542,7 +607,6 @@ class InformeController extends Controller
             'Content-Disposition' => 'attachment; filename="informe-guardado-' . $mes . '.doc"',
         ]);
     }
-
 
     /**
      * Calcula los gastos del usuario para el mes indicado.
@@ -557,12 +621,16 @@ class InformeController extends Controller
         $inicio = $fecha->copy()->startOfMonth()->toDateString();
         $fin = $fecha->copy()->endOfMonth()->toDateString();
 
+        // Ingreso TOTAL del mes (base + adicionales) vía servicio.
+        $desglose = app(ServicioIngresos::class)->desgloseDelMes($usuario, $fecha);
+        $ingreso = $desglose['total'];
+
+        // ── Gastos variables del mes ──
         $gastos = Gasto::query()
             ->where('user_id', $usuario->id)
             ->whereBetween('fecha', [$inicio, $fin])
             ->with('categoria')
             ->get();
-
 
         $totalesPorBloque = [
             'necesidades' => 0,
@@ -585,15 +653,12 @@ class InformeController extends Controller
             $monto = (int) $gasto->monto;
             $totalesPorBloque[$bloque] += $monto;
 
-            $clave = $categoria
-                ? (string) $categoria->id
-                : 'sin_categoria';
+            $clave = $categoria ? (string) $categoria->id : 'sin_categoria';
 
             if (!isset($categorias[$clave])) {
                 $categorias[$clave] = [
                     'categoria_id' => $categoria?->id,
-                    'categoria_nombre' => $categoria?->nombre
-                        ?? 'Sin categoría',
+                    'categoria_nombre' => $categoria?->nombre ?? 'Sin categoría',
                     'bloque' => $bloque,
                     'monto_gastado' => 0,
                 ];
@@ -601,8 +666,8 @@ class InformeController extends Controller
 
             $categorias[$clave]['monto_gastado'] += $monto;
         }
-        
-        // Incluir únicamente los gastos fijos pagados durante el mes consultado.
+
+        // ── Gastos fijos pagados en el mes ──
         $pagosFijos = PagoGastoFijo::query()
             ->where('user_id', $usuario->id)
             ->where('estado', 'pagado')
@@ -622,15 +687,12 @@ class InformeController extends Controller
             $monto = (int) $pago->monto;
             $totalesPorBloque[$bloque] += $monto;
 
-            $clave = $categoria
-                ? (string) $categoria->id
-                : 'sin_categoria';
+            $clave = $categoria ? (string) $categoria->id : 'sin_categoria';
 
             if (!isset($categorias[$clave])) {
                 $categorias[$clave] = [
                     'categoria_id' => $categoria?->id,
-                    'categoria_nombre' => $categoria?->nombre
-                        ?? 'Sin categoría',
+                    'categoria_nombre' => $categoria?->nombre ?? 'Sin categoría',
                     'bloque' => $bloque,
                     'monto_gastado' => 0,
                 ];
@@ -639,70 +701,71 @@ class InformeController extends Controller
             $categorias[$clave]['monto_gastado'] += $monto;
         }
 
-// Identificar gastos hormiga según su frecuencia e impacto mensual.
-$totalGastosMes = array_sum($totalesPorBloque);
+        // ── Gastos hormiga ──
+        $totalGastosMes = array_sum($totalesPorBloque);
 
-$gastosAgrupados = $gastos
-    ->filter(function ($gasto) {
-        return !empty(trim((string) $gasto->descripcion));
-    })
-    ->groupBy(function ($gasto) {
-        return mb_strtolower(
-            preg_replace('/\s+/', ' ', trim($gasto->descripcion))
-        );
-    });
+        $gastosAgrupados = $gastos
+            ->filter(function ($gasto) {
+                return !empty(trim((string) $gasto->descripcion));
+            })
+            ->groupBy(function ($gasto) {
+                return mb_strtolower(
+                    preg_replace('/\s+/', ' ', trim($gasto->descripcion))
+                );
+            });
 
-$gastosHormiga = $gastosAgrupados
-    ->map(function ($grupo) use ($totalGastosMes) {
-        $primerGasto = $grupo->first();
+        $gastosHormiga = $gastosAgrupados
+            ->map(function ($grupo) use ($totalGastosMes) {
+                $primerGasto = $grupo->first();
 
-        $total = (int) $grupo->sum('monto');
-        $frecuencia = $grupo->count();
+                $total = (int) $grupo->sum('monto');
+                $frecuencia = $grupo->count();
 
-        $porcentaje = $totalGastosMes > 0
-            ? round(($total / $totalGastosMes) * 100, 2)
-            : 0;
+                $porcentaje = $totalGastosMes > 0
+                    ? round(($total / $totalGastosMes) * 100, 2)
+                    : 0;
 
-        return [
-            'concepto' => trim($primerGasto->descripcion),
-            'frecuencia' => $frecuencia,
-            'total' => $total,
-            'porcentaje' => $porcentaje,
-            'registros' => $grupo->sortByDesc('fecha')->values(),
+                return [
+                    'concepto' => trim($primerGasto->descripcion),
+                    'frecuencia' => $frecuencia,
+                    'total' => $total,
+                    'porcentaje' => $porcentaje,
+                    'registros' => $grupo->sortByDesc('fecha')->values(),
+                ];
+            })
+            ->filter(function ($item) {
+                return $item['frecuencia'] >= 5
+                    && $item['porcentaje'] >= 5;
+            })
+            ->sortByDesc('total')
+            ->values();
+
+        $totalGastosHormiga = (int) $gastosHormiga->sum('total');
+        $cantidadGastosHormiga = (int) $gastosHormiga->sum('frecuencia');
+
+        $resumenGastosHormiga = [
+            'total' => $totalGastosHormiga,
+            'cantidad' => $cantidadGastosHormiga,
+            'conceptos' => $gastosHormiga->count(),
+            'porcentaje' => $totalGastosMes > 0
+                ? round(($totalGastosHormiga / $totalGastosMes) * 100, 2)
+                : 0,
+            'promedio' => $cantidadGastosHormiga > 0
+                ? (int) round($totalGastosHormiga / $cantidadGastosHormiga)
+                : 0,
+            'detalle' => $gastosHormiga,
         ];
-    })
-    ->filter(function ($item) {
-        return $item['frecuencia'] >= 5
-            && $item['porcentaje'] >= 5;
-    })
-    ->sortByDesc('total')
-    ->values();
 
-$totalGastosHormiga = (int) $gastosHormiga->sum('total');
-$cantidadGastosHormiga = (int) $gastosHormiga->sum('frecuencia');
+        // ── Cálculos 50/30/20 sobre el ingreso TOTAL ──
+        $calculos = $generador->generar($ingreso, $totalesPorBloque);
 
-$resumenGastosHormiga = [
-    'total' => $totalGastosHormiga,
-    'cantidad' => $cantidadGastosHormiga,
-    'conceptos' => $gastosHormiga->count(),
-    'porcentaje' => $totalGastosMes > 0
-        ? round(($totalGastosHormiga / $totalGastosMes) * 100, 2)
-        : 0,
-    'promedio' => $cantidadGastosHormiga > 0
-        ? (int) round($totalGastosHormiga / $cantidadGastosHormiga)
-        : 0,
-    'detalle' => $gastosHormiga,
-];
-        $calculos = $generador->generar(
+        // Desglose para que la vista muestre "base + adicionales".
+        $calculos['ingreso_base'] = $desglose['base'];
+        $calculos['ingreso_adicional'] = $desglose['adicionales'];
 
-            (int) ($usuario->ingreso_mensual ?? 0),
-            $totalesPorBloque
-        );
-
+        // ── Detalle por categoría con porcentajes sobre el ingreso TOTAL ──
         $detalle = array_values(array_map(
-            function (array $item) use ($usuario, $calculos) {
-                $ingreso = (int) ($usuario->ingreso_mensual ?? 0);
-
+            function (array $item) use ($ingreso, $calculos) {
                 $item['porcentaje_real'] = $ingreso > 0
                     ? round(($item['monto_gastado'] / $ingreso) * 100, 2)
                     : null;
@@ -714,9 +777,8 @@ $resumenGastosHormiga = [
                     default => 0,
                 };
 
-                $item['excede'] = isset(
-                    $calculos['bloques'][$item['bloque']]
-                ) && $calculos['bloques'][$item['bloque']]['estado'] === 'excede';
+                $item['excede'] = isset($calculos['bloques'][$item['bloque']])
+                    && $calculos['bloques'][$item['bloque']]['estado'] === 'excede';
 
                 return $item;
             },
@@ -724,9 +786,10 @@ $resumenGastosHormiga = [
         ));
 
         return [
-    'calculos' => $calculos,
-    'detalle' => $detalle,
-    'gastosHormiga' => $resumenGastosHormiga,
-];
+            'calculos' => $calculos,
+            'detalle' => $detalle,
+            'gastosHormiga' => $resumenGastosHormiga,
+            'desglose' => $desglose,
+        ];
     }
 }

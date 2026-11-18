@@ -1,0 +1,63 @@
+/*
+ * Barra de filtros reutilizable (componente <x-barra-filtros>).
+ * Usa solo tokens de theme.css / style.css para respetar claro/oscuro y tinte por rol.
+ */
+
+.filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.filtros__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+
+.filtros__campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filtros__campo label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+}
+
+.filtros__campo--busqueda {
+  grid-column: span 2;
+}
+
+@media (max-width: 640px) {
+  .filtros__campo--busqueda { grid-column: span 1; }
+}
+
+.filtros__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filtros__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.filtros__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  border: 1px solid var(--line);
+}

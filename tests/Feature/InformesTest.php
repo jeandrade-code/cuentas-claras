@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Categoria;
 use App\Models\Gasto;
 use App\Models\Informe;
+use App\Models\Ingreso;
 use App\Models\User;
 use App\Models\GastoFijo;
 use App\Models\PagoGastoFijo;
@@ -15,6 +16,43 @@ use Carbon\Carbon;
 class InformesTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_informe_calcula_porcentajes_sobre_ingreso_total()
+    {
+        $user = User::factory()->create([
+            'rol' => 'estandar',
+            'ingreso_mensual' => 1000000,
+        ]);
+
+        Ingreso::create([
+            'user_id' => $user->id,
+            'monto' => 1000000,
+            'fecha' => now()->subMonth()->startOfMonth()->toDateString(),
+        ]);
+
+        // Gasto de 500.000 en el mes pasado (sobre 2M totales = 25%)
+        $categoria = Categoria::factory()->create(['user_id' => $user->id, 'bloque' => 'necesidades']);
+        Gasto::create([
+            'user_id' => $user->id,
+            'categoria_id' => $categoria->id,
+            'monto' => 500000,
+            'fecha' => now()->subMonth()->startOfMonth()->toDateString(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('informes.actual', [
+            'mes' => now()->subMonth()->format('Y-m')
+        ]));
+
+        $response->assertStatus(200);
+        
+        // El porcentaje real de necesidades debe ser 25% (500k / 2M), no 50% (500k / 1M)
+        $response->assertViewHas('informe', function ($informe) {
+            return $informe['necesidades']['porcentaje_real'] === 25.0;
+        });
+
+        $response->assertViewHas('ingresoBase', 1000000);
+        $response->assertViewHas('ingresoAdicional', 1000000);
+    }
 
     public function test_un_usuario_no_puede_consultar_el_informe_de_otro(): void
     {

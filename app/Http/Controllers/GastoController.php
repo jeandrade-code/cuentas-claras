@@ -2,72 +2,95 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Gasto;
 use App\Models\Categoria;
+use App\Models\Gasto;
 use Illuminate\Http\Request;
 
 class GastoController extends Controller
 {
     public function index(Request $request)
     {
-        if (!auth()->check()) {
-            auth()->loginUsingId(1);
+        $usuario = $request->user();
+
+        $filtros = $request->validate([
+            'desde'        => ['nullable', 'date'],
+            'hasta'        => ['nullable', 'date', 'after_or_equal:desde'],
+            'categoria_id' => ['nullable', 'integer', 'exists:categorias,id'],
+            'q'            => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $consulta = Gasto::delUsuario((int) $usuario->id)->with('categoria');
+
+        if (!empty($filtros['desde'])) {
+            $consulta->where('fecha', '>=', $filtros['desde']);
+        }
+        if (!empty($filtros['hasta'])) {
+            $consulta->where('fecha', '<=', $filtros['hasta']);
+        }
+        if (!empty($filtros['categoria_id'])) {
+            $consulta->where('categoria_id', $filtros['categoria_id']);
+        }
+        if (!empty($filtros['q'])) {
+            $consulta->where('descripcion', 'like', '%' . $filtros['q'] . '%');
         }
 
-        $userId = auth()->id();
+        // Total filtrado ANTES de paginar (mismo query).
+        $totalFiltrado = (int) (clone $consulta)->sum('monto');
 
-        $gastos = Gasto::delUsuario($userId)
-            ->with('categoria')
-            ->orderBy('fecha', 'desc')
-            ->paginate(15);
+        $gastos = $consulta
+            ->orderByDesc('fecha')
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
 
-        $categorias = Categoria::where(function ($q) use ($userId) {
-            $q->where('user_id', $userId)
-              ->orWhereNull('user_id');
-        })->get();
+        $categorias = Categoria::query()
+            ->where(function ($q) use ($usuario) {
+                $q->where('user_id', $usuario->id)
+                  ->orWhereNull('user_id');
+            })
+            ->where('activa', true)
+            ->orderBy('nombre')
+            ->get();
 
-        $totalMes = Gasto::delUsuario($userId)
-            ->whereMonth('fecha', now()->month)
-            ->whereYear('fecha', now()->year)
-            ->sum('monto');
-
-        return view(
-            'app.gastos.index',
-            compact('gastos', 'categorias', 'totalMes')
-        );
+        return view('app.gastos.index', compact(
+            'gastos',
+            'categorias',
+            'totalFiltrado',
+            'filtros'
+        ));
     }
 
- public function create()
-{
-    if (!auth()->check()) {
-        auth()->loginUsingId(1);
+    public function create(Request $request)
+    {
+        $usuario = $request->user();
+
+        $categorias = Categoria::query()
+            ->where(function ($q) use ($usuario) {
+                $q->where('user_id', $usuario->id)
+                  ->orWhereNull('user_id');
+            })
+            ->where('activa', true)
+            ->orderBy('nombre')
+            ->get();
+
+        return view('app.gastos.create', compact('categorias'));
     }
-
-    $userId = auth()->id();
-
-    $categorias = Categoria::where(function ($q) use ($userId) {
-        $q->where('user_id', $userId)
-          ->orWhereNull('user_id');
-    })->get();
-
-    return view('app.gastos.create', compact('categorias'));
-}
 
     public function store(Request $request)
     {
         $request->validate([
-            'monto' => 'required|integer|min:1',
+            'monto'        => 'required|integer|min:1',
             'categoria_id' => 'required|exists:categorias,id',
-            'fecha' => 'required|date|before_or_equal:today',
-            'descripcion' => 'nullable|string|max:255',
+            'fecha'        => 'required|date|before_or_equal:today',
+            'descripcion'  => 'nullable|string|max:255',
         ]);
 
         Gasto::create([
-            'user_id' => auth()->id(),
+            'user_id'      => $request->user()->id,
             'categoria_id' => $request->categoria_id,
-            'monto' => $request->monto,
-            'fecha' => $request->fecha,
-            'descripcion' => $request->descripcion,
+            'monto'        => $request->monto,
+            'fecha'        => $request->fecha,
+            'descripcion'  => $request->descripcion,
         ]);
 
         return redirect()
@@ -75,41 +98,38 @@ class GastoController extends Controller
             ->with('exito', 'Gasto guardado correctamente.');
     }
 
-    public function edit(Gasto $gasto)
+    public function edit(Request $request, Gasto $gasto)
     {
-        if ($gasto->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorize('update', $gasto);
 
-        $categorias = Categoria::where(function ($q) {
-            $q->where('user_id', auth()->id())
-              ->orWhereNull('user_id');
-        })->get();
+        $categorias = Categoria::query()
+            ->where(function ($q) use ($request) {
+                $q->where('user_id', $request->user()->id)
+                  ->orWhereNull('user_id');
+            })
+            ->where('activa', true)
+            ->orderBy('nombre')
+            ->get();
 
-        return view(
-            'app.gastos.edit',
-            compact('gasto', 'categorias')
-        );
+        return view('app.gastos.edit', compact('gasto', 'categorias'));
     }
 
     public function update(Request $request, Gasto $gasto)
     {
-        if ($gasto->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorize('update', $gasto);
 
         $request->validate([
-            'monto' => 'required|integer|min:1',
+            'monto'        => 'required|integer|min:1',
             'categoria_id' => 'required|exists:categorias,id',
-            'fecha' => 'required|date|before_or_equal:today',
-            'descripcion' => 'nullable|string|max:200',
+            'fecha'        => 'required|date|before_or_equal:today',
+            'descripcion'  => 'nullable|string|max:200',
         ]);
 
         $gasto->update([
             'categoria_id' => $request->categoria_id,
-            'monto' => $request->monto,
-            'fecha' => $request->fecha,
-            'descripcion' => $request->descripcion,
+            'monto'        => $request->monto,
+            'fecha'        => $request->fecha,
+            'descripcion'  => $request->descripcion,
         ]);
 
         return redirect()
@@ -117,11 +137,9 @@ class GastoController extends Controller
             ->with('exito', 'Gasto actualizado correctamente.');
     }
 
-    public function destroy(Gasto $gasto)
+    public function destroy(Request $request, Gasto $gasto)
     {
-        if ($gasto->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorize('delete', $gasto);
 
         $gasto->delete();
 

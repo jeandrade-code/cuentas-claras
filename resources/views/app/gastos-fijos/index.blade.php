@@ -4,6 +4,7 @@
 
 @push('styles')
     <link rel="stylesheet" href="{{ asset('css/gastos-fijos.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/barra-filtros.css') }}">
 @endpush
 
 @section('content')
@@ -16,6 +17,33 @@
                     <p>Controla tus pagos recurrentes y mantente al día.</p>
                 </div>
             </header>
+
+            {{-- FILTROS --}}
+            <section class="gf-section" aria-label="Filtros de gastos fijos">
+                <div class="gf-section-heading">
+                    <div>
+                        <h2>Filtrar</h2>
+                        <p>Encuentra gastos fijos por mes, estado, categoría o nombre.</p>
+                    </div>
+                </div>
+
+                <x-barra-filtros
+                    :action="route('gastos-fijos.index')"
+                    :categorias="$categorias"
+                    :filtros="$filtros"
+                    :mostrar-fechas="false"
+                    :mostrar-categoria="true"
+                    :mostrar-estado="true"
+                    :mostrar-busqueda="true"
+                    :estados="[
+                        'pagado'    => 'Pagado',
+                        'pendiente' => 'Pendiente',
+                        'vencido'   => 'Vencido',
+                        'inactivo'  => 'Inactivo',
+                    ]"
+                />
+            </section>
+
             <div class="sm:hidden">
                 <a href="{{ route('gastos.create', ['tipo' => 'fijo']) }}"
                     class="gf-button gf-button-primary gf-button-icono">
