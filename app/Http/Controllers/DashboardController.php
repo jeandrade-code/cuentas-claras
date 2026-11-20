@@ -34,7 +34,7 @@ class DashboardController extends Controller
 
         // ── Gastos del mes = variables + fijos pagados ──
         $inicioMes = $hoy->copy()->startOfMonth()->toDateString();
-        $finMes    = $hoy->copy()->endOfMonth()->toDateString();
+        $finMes = $hoy->copy()->endOfMonth()->toDateString();
 
         $gastosVariables = (int) Gasto::delUsuario((int) $usuario->id)
             ->delPeriodo($hoy->year, $hoy->month)
@@ -48,9 +48,9 @@ class DashboardController extends Controller
         $totalGastadoMes = $gastosVariables + $gastosFijosPagados;
 
         // ── Ingreso = base + adicionales ──
-        $desglose         = $ingresos->desgloseDelMes($usuario, $hoy);
-        $ingreso          = $desglose['total'];
-        $ingresoBase      = $desglose['base'];
+        $desglose = $ingresos->desgloseDelMes($usuario, $hoy);
+        $ingreso = $desglose['total'];
+        $ingresoBase = $desglose['base'];
         $ingresoAdicional = $desglose['adicionales'];
 
         $disponible = $ingreso - $totalGastadoMes;
@@ -61,23 +61,29 @@ class DashboardController extends Controller
             ->count();
 
         $metricas = [
-            ['clave' => 'ingreso',          'titulo' => 'Ingreso del mes',         'valor' => $ingreso,         'es_dinero' => true],
-            ['clave' => 'gastos',           'titulo' => 'Gastos del mes',          'valor' => $totalGastadoMes, 'es_dinero' => true],
-            ['clave' => 'disponible',       'titulo' => 'Disponible del mes',      'valor' => $disponible,      'es_dinero' => true],
+            ['clave' => 'ingreso', 'titulo' => 'Ingreso del mes', 'valor' => $ingreso, 'es_dinero' => true],
+            ['clave' => 'gastos', 'titulo' => 'Gastos del mes', 'valor' => $totalGastadoMes, 'es_dinero' => true],
+            ['clave' => 'disponible', 'titulo' => 'Disponible del mes', 'valor' => $disponible, 'es_dinero' => true],
             ['clave' => 'fijos_pendientes', 'titulo' => 'Gastos fijos pendientes', 'valor' => $fijosPendientes, 'es_dinero' => false],
         ];
 
         $totalesPorBloque = $this->totalesPorBloque($usuario, $hoy);
-        $calculos         = $generador->generar($ingreso, $totalesPorBloque);
-        $distribucion     = $calculos['bloques'];
+        $calculos = $generador->generar($ingreso, $totalesPorBloque);
+        $distribucion = $calculos['bloques'];
 
         $proximos = $gastosFijos->proximosAVencer($usuario, $hoy, 3)->take(5);
 
+        // NUEVO: Contamos el total de gastos del mes para el botón "Ver todos"
+        $totalGastosCount = Gasto::delUsuario((int) $usuario->id)
+            ->delPeriodo($hoy->year, $hoy->month)
+            ->count();
+
+        // CAMBIO: Ahora traemos solo los últimos 3
         $ultimosGastos = Gasto::delUsuario((int) $usuario->id)
             ->with('categoria')
             ->orderByDesc('fecha')
             ->orderByDesc('id')
-            ->take(5)
+            ->take(3)
             ->get();
 
         $notificaciones = Notificacion::delUsuario((int) $usuario->id)
@@ -103,10 +109,17 @@ class DashboardController extends Controller
 
         $historicoMensual = $this->historicoMensual($usuario, 12, $ingresos);
 
-        $ingresosAdicionalesDelMes = Ingreso::delUsuario((int) $usuario->id)
-            ->delPeriodo($hoy->year, $hoy->month)
+        $consultaIngresos = Ingreso::delUsuario((int) $usuario->id)
+            ->delPeriodo($hoy->year, $hoy->month);
+
+        // Contamos el total antes de limitar a 3
+        $totalIngresosCount = $consultaIngresos->count();
+
+        // Traemos solo los últimos 3
+        $ingresosAdicionalesDelMes = $consultaIngresos
             ->orderByDesc('fecha')
             ->orderByDesc('id')
+            ->take(3)
             ->get();
 
         return view('app.dashboard', compact(
@@ -114,12 +127,14 @@ class DashboardController extends Controller
             'distribucion',
             'proximos',
             'ultimosGastos',
+            'totalGastosCount',  
             'notificaciones',
             'metas',
             'esUsuarioNuevo',
             'ingresoBase',
             'ingresoAdicional',
             'ingresosAdicionalesDelMes',
+            'totalIngresosCount', 
             'historicoMensual',
         ));
     }
@@ -150,9 +165,9 @@ class DashboardController extends Controller
         $hoy = now()->startOfMonth();
 
         for ($i = $meses - 1; $i >= 0; $i--) {
-            $mes    = $hoy->copy()->subMonths($i);
+            $mes = $hoy->copy()->subMonths($i);
             $inicio = $mes->copy()->startOfMonth()->toDateString();
-            $fin    = $mes->copy()->endOfMonth()->toDateString();
+            $fin = $mes->copy()->endOfMonth()->toDateString();
 
             $ing = $ingresos->ingresoTotalDelMes($usuario, $mes);
 
@@ -166,9 +181,9 @@ class DashboardController extends Controller
                 ->sum('monto');
 
             $resultado[] = [
-                'mes'      => $mes->locale('es')->translatedFormat('M Y'),
+                'mes' => $mes->locale('es')->translatedFormat('M Y'),
                 'ingresos' => $ing,
-                'gastos'   => $gVariables + $gFijos,
+                'gastos' => $gVariables + $gFijos,
             ];
         }
 
@@ -185,14 +200,14 @@ class DashboardController extends Controller
     private function totalesPorBloque(User $usuario, Carbon $fecha): array
     {
         $totales = [
-            'necesidades'    => 0,
+            'necesidades' => 0,
             'discrecionales' => 0,
-            'ahorro'         => 0,
+            'ahorro' => 0,
             'sin_clasificar' => 0,
         ];
 
         $inicio = $fecha->copy()->startOfMonth()->toDateString();
-        $fin    = $fecha->copy()->endOfMonth()->toDateString();
+        $fin = $fecha->copy()->endOfMonth()->toDateString();
 
         // Gastos variables
         $gastos = Gasto::delUsuario((int) $usuario->id)

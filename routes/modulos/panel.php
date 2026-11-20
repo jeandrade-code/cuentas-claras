@@ -19,3 +19,7 @@ Route::put('/panel/ingresos/{ingreso}', [IngresoController::class, 'update'])
 
 Route::delete('/panel/ingresos/{ingreso}', [IngresoController::class, 'destroy'])
     ->name('ingresos.destroy');
+
+// Historial de ingresos adicionales
+Route::get('/panel/ingresos', [IngresoController::class, 'index'])
+    ->name('ingresos.index');

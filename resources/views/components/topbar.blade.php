@@ -44,12 +44,18 @@ ESTILOS : public/css/menu-usuario.css · SCRIPT: public/js/shell.js (sección 4)
 
   <div class="flex items-center gap-3">
     @if(!$esAdministrador)
-        <a data-tour="nuevo-gasto"
-          class="hidden md:inline-flex items-center gap-1.5 py-1.5 px-space-md bg-surface-container hover:bg-surface-container-high text-primary rounded-lg font-label-md text-label-md transition-colors"
-          href="{{ route('gastos.create') }}">
-            <span class="material-symbols-outlined text-[18px]">add</span>
-            <span>Nuevo Gasto</span>
-        </a>
+      <a data-tour="nuevo-gasto"
+        class="hidden md:inline-flex items-center gap-1.5 py-1.5 px-space-md bg-surface-container hover:bg-surface-container-high text-primary rounded-lg font-label-md text-label-md transition-colors"
+        href="{{ route('gastos.create') }}">
+        <span class="material-symbols-outlined text-[18px]">add</span>
+        <span>Nuevo Gasto</span>
+      </a>
+      <a class="hidden md:inline-flex items-center gap-1.5 py-1.5 px-space-md bg-surface-container hover:bg-surface-container-high text-primary rounded-lg font-label-md text-label-md transition-colors"
+        href="{{ route('panel') }}#nuevo-ingreso"
+        onclick="var m = document.getElementById('modal-ingreso-adicional'); if (m) { event.preventDefault(); m.showModal(); } else { sessionStorage.setItem('abrir_modal_ingreso', '1'); }">
+        <span class="material-symbols-outlined text-[18px]">payments</span>
+        <span>Nuevo Ingreso</span>
+      </a>
     @endif
 
     {{-- Píldora de acciones: botón de tema + menú del usuario. --}}

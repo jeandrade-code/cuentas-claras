@@ -8,10 +8,12 @@
 @endpush
 
 @section('content')
-  <main class="relative pt-16 w-full px-margin min-h-screen bg-surface">
+  <main class="relative pt-5 w-full px-margin min-h-screen bg-surface">
     <div class="flex flex-col w-full pb-space-xl">
 
-      {{-- A) Saludo y acciones rápidas --}}
+      {{-- A) Saludo y acciones rápidas
+           - Escritorio: los botones "Nuevo Gasto" y "Nuevo Ingreso" viven en el topbar.
+           - Móvil: se muestran aquí, lado a lado, ocupando todo el ancho. --}}
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-space-md py-space-md mb-space-md">
         <div class="flex flex-col gap-1 min-w-0">
           <h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight break-words">
@@ -23,12 +25,18 @@
           </div>
         </div>
 
-        <div class="md:hidden" data-tour="nuevo-gasto-movil">
+        <div class="grid grid-cols-2 gap-space-sm w-full md:hidden" data-tour="nuevo-gasto-movil">
           <a href="{{ route('gastos.create') }}"
-            class="w-full inline-flex items-center justify-center gap-2 px-space-md py-2.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md shadow-sm hover:opacity-95 transition-all active:scale-[0.98]">
+            class="inline-flex items-center justify-center gap-1.5 px-space-sm py-2.5 rounded-lg bg-primary text-on-primary font-label-md text-label-md whitespace-nowrap shadow-sm hover:opacity-95 transition-all active:scale-[0.98]">
             <span class="material-symbols-outlined text-[20px]">add_circle</span>
             <span>Nuevo Gasto</span>
           </a>
+          <button type="button" data-tour="nuevo-ingreso-movil"
+            onclick="document.getElementById('modal-ingreso-adicional').showModal()"
+            class="inline-flex items-center justify-center gap-1.5 px-space-sm py-2.5 rounded-lg bg-surface-container text-primary font-label-md text-label-md whitespace-nowrap hover:bg-surface-container-high transition-all active:scale-[0.98]">
+            <span class="material-symbols-outlined text-[20px]">payments</span>
+            <span>Nuevo Ingreso</span>
+          </button>
         </div>
       </div>
 
@@ -176,9 +184,9 @@
       </div>
 
       {{-- D) GRÁFICA: Ingresos vs Gastos (12 meses, full width) --}}
-      <section class="card p-space-lg mb-space-lg" data-tour="ingresos-gastos">
+      <section class="card p-space-md sm:p-space-lg mb-space-lg" data-tour="ingresos-gastos">
         <div class="flex items-center justify-between gap-space-sm mb-space-md flex-wrap">
-          <div>
+          <div class="min-w-0">
             <h2 class="font-headline-md text-headline-md text-on-surface">Ingresos vs Gastos</h2>
             <p class="font-body-sm text-body-sm text-secondary">Compara tus ingresos y gastos de los últimos 12 meses.</p>
           </div>
@@ -206,66 +214,87 @@
         {{-- Columna izquierda (8/12) --}}
         <div class="lg:col-span-8 flex flex-col gap-space-lg min-w-0">
 
-          {{-- E.0 Ingresos adicionales (NUEVO) --}}
-          <div class="bg-surface-container-lowest rounded-xl p-space-md sm:p-space-lg shadow-sm flex flex-col gap-space-md" data-tour="ingresos-adicionales">
+          {{-- E.0 Ingresos adicionales --}}
+          <div
+            class="bg-surface-container-lowest rounded-xl p-space-md sm:p-space-lg shadow-sm flex flex-col gap-space-md"
+            data-tour="ingresos-adicionales">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-[22px]">savings</span>
-                <div>
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-primary text-[22px] shrink-0">savings</span>
+                <div class="min-w-0">
                   <h2 class="font-headline-sm text-headline-sm text-on-surface">Ingresos adicionales</h2>
                   <p class="font-body-sm text-body-sm text-secondary">
                     Este mes: <strong class="text-primary">${{ number_format($ingresoAdicional, 0, ',', '.') }}</strong>
                   </p>
                 </div>
               </div>
-              <button type="button" class="btn btn-primary inline-flex items-center gap-1"
-                onclick="document.getElementById('modal-ingreso-adicional').showModal()">
-                <span class="material-symbols-outlined text-[18px]">add</span>
-                <span>Agregar</span>
-              </button>
+              <div class="flex items-center gap-2 shrink-0">
+                {{-- Botón "Ver todos" (visible siempre que haya ingresos) --}}
+                @if ($totalIngresosCount > 0)
+                  <a href="{{ route('ingresos.index') }}"
+                    class="inline-flex items-center gap-1 text-primary hover:opacity-80 font-label-md text-label-md transition-colors">
+                    <span>Ver todos ({{ $totalIngresosCount }})</span>
+                    <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                  </a>
+                @endif
+              </div>
             </div>
 
-            @forelse ($ingresosAdicionalesDelMes as $ing)
-              <div class="dash-ing-adicional">
-                <div class="min-w-0 flex-1">
-                  <p class="font-body-md text-body-md text-on-surface truncate">
-                    {{ $ing->descripcion ?: ($ing->fuente ? (\App\Models\Ingreso::FUENTES[$ing->fuente] ?? 'Ingreso') : 'Ingreso') }}
-                  </p>
-                  <p class="font-label-sm text-label-sm text-secondary">
-                    {{ $ing->fecha->format('d/m/Y') }}
-                    @if ($ing->fuente)
-                      · {{ \App\Models\Ingreso::FUENTES[$ing->fuente] ?? $ing->fuente }}
-                    @endif
-                  </p>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <span class="font-numeric-md text-numeric-md text-primary font-semibold tracking-tight">
-                    +${{ number_format($ing->monto, 0, ',', '.') }}
-                  </span>
-                  <form method="POST" action="{{ route('ingresos.destroy', $ing) }}"
-                    onsubmit="return confirm('¿Eliminar este ingreso adicional?')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="dash-ing-adicional__btn-eliminar" title="Eliminar"
-                      aria-label="Eliminar ingreso adicional">
-                      <span class="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
-                  </form>
-                </div>
-              </div>
-            @empty
+            @if ($ingresosAdicionalesDelMes->isEmpty())
               <p class="font-body-md text-body-md text-on-surface-variant py-space-md">
-                Aún no registras ingresos adicionales este mes. Con el botón "Agregar" puedes sumar freelance, bonos,
-                ventas, etc.
+                Aún no registras ingresos adicionales este mes. Con el botón "Nuevo Ingreso" puedes sumar freelance,
+                bonos, ventas, etc.
               </p>
-            @endforelse
+            @else
+              <div class="flex flex-col gap-2">
+                @foreach ($ingresosAdicionalesDelMes as $ing)
+                  <div class="dash-ing-adicional">
+                    <div class="min-w-0 flex-1">
+                      <p class="font-body-md text-body-md text-on-surface truncate">
+                        {{ $ing->descripcion ?: ($ing->fuente ? (\App\Models\Ingreso::FUENTES[$ing->fuente] ?? 'Ingreso') : 'Ingreso') }}
+                      </p>
+                      <p class="font-label-sm text-label-sm text-secondary">
+                        {{ $ing->fecha->format('d/m/Y') }}
+                        @if ($ing->fuente)
+                          · {{ \App\Models\Ingreso::FUENTES[$ing->fuente] ?? $ing->fuente }}
+                        @endif
+                      </p>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="font-numeric-md text-numeric-md text-primary font-semibold tracking-tight">
+                        +${{ number_format($ing->monto, 0, ',', '.') }}
+                      </span>
+                      <form method="POST" action="{{ route('ingresos.destroy', $ing) }}"
+                        onsubmit="return confirm('¿Eliminar este ingreso adicional?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="dash-ing-adicional__btn-eliminar" title="Eliminar"
+                          aria-label="Eliminar ingreso adicional">
+                          <span class="material-symbols-outlined text-[18px]">delete</span>
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                @endforeach
+              </div>
+
+              @if ($totalIngresosCount > 3)
+                <div class="text-center pt-2">
+                  <a href="{{ route('ingresos.index') }}"
+                    class="font-label-sm text-label-sm text-secondary hover:text-primary transition-colors">
+                    Ver los {{ $totalIngresosCount }} ingresos del mes &rarr;
+                  </a>
+                </div>
+              @endif
+            @endif
           </div>
 
           {{-- E.1 Próximos vencimientos --}}
           <div data-tour="proximos" class="bg-surface-container-lowest rounded-xl p-space-md sm:p-space-lg shadow-sm">
             <div class="flex items-start gap-space-md">
+              {{-- El recuadro del ícono se oculta en móvil para dar más ancho al contenido --}}
               <div
-                class="p-2.5 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
+                class="hidden sm:flex p-2.5 rounded-xl bg-error-container text-on-error-container items-center justify-center shrink-0">
                 <span class="material-symbols-outlined text-[24px]">crisis_alert</span>
               </div>
               <div class="flex-1 min-w-0">
@@ -331,16 +360,24 @@
           {{-- E.2 Gastos recientes --}}
           <div data-tour="ultimos"
             class="bg-surface-container-lowest rounded-xl p-space-md sm:p-space-lg shadow-sm flex flex-col gap-space-md">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-space-sm pb-space-sm">
-              <div>
-                <h2 class="font-headline-md text-headline-md text-on-surface">Gastos Recientes</h2>
-                <p class="font-body-sm text-body-sm text-secondary">Registro en tiempo real de tus salidas</p>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="material-symbols-outlined text-primary text-[22px] shrink-0">receipt_long</span>
+                <div class="min-w-0">
+                  <h2 class="font-headline-sm text-headline-sm text-on-surface">Gastos Recientes</h2>
+                  <p class="font-body-sm text-body-sm text-secondary">Registro en tiempo real de tus salidas</p>
+                </div>
               </div>
-              <a href="{{ route('gastos.index') }}"
-                class="inline-flex items-center gap-1 text-primary hover:opacity-80 font-label-md text-label-md transition-colors">
-                <span>Ver todos</span>
-                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
-              </a>
+              <div class="flex items-center gap-2 shrink-0">
+                {{-- Botón "Ver todos" (visible siempre que haya gastos) --}}
+                @if ($totalGastosCount > 0)
+                  <a href="{{ route('gastos.index') }}"
+                    class="inline-flex items-center gap-1 text-primary hover:opacity-80 font-label-md text-label-md transition-colors">
+                    <span>Ver todos ({{ $totalGastosCount }})</span>
+                    <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                  </a>
+                @endif
+              </div>
             </div>
 
             <div class="flex flex-col gap-2">
@@ -385,7 +422,7 @@
             </div>
           </div>
 
-        </div>
+        </div> <!-- FIN COLUMNA IZQUIERDA -->
 
         {{-- Columna derecha (4/12) --}}
         <div class="lg:col-span-4 flex flex-col gap-space-lg min-w-0">
@@ -577,9 +614,10 @@
             </a>
           </div>
 
-        </div>
-      </div>
-    </div>
+        </div> <!-- FIN COLUMNA DERECHA -->
+
+      </div> <!-- FIN GRID PRINCIPAL -->
+    </div> <!-- FIN FLEX COL -->
   </main>
 
   {{-- MODALES --}}
@@ -656,7 +694,7 @@
       var card = document.getElementById('welcome-card');
       if (card) {
         var yaVioTour = false;
-        try { yaVioTour = localStorage.getItem('cc-tour:dashboard') === '1'; } catch (e) {}
+        try { yaVioTour = localStorage.getItem('cc-tour:dashboard') === '1'; } catch (e) { }
         if (yaVioTour) {
           card.style.display = '';
         } else {
@@ -669,12 +707,26 @@
         }
       }
 
+      /* Formato de ingreso en el modal de editar base */
       document.querySelectorAll('[data-ingreso-input]').forEach(function (input) {
         input.addEventListener('input', function () {
           var valor = this.value.replace(/\D/g, '');
           this.value = valor.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
         });
       });
+
+      /* Abrir modal si venimos desde el topbar */
+      if (sessionStorage.getItem('abrir_modal_ingreso') === '1') {
+        // Un pequeño delay para asegurar que el navegador terminó de renderizar
+        setTimeout(function () {
+          var modalIngreso = document.getElementById('modal-ingreso-adicional');
+          if (modalIngreso) {
+            modalIngreso.showModal();
+            // Limpiamos la bandera para que no se vuelva a abrir si recarga
+            sessionStorage.removeItem('abrir_modal_ingreso');
+          }
+        }, 150);
+      }
     })();
   </script>
 @endpush

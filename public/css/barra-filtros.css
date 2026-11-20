@@ -1,18 +1,25 @@
 /*
- * Barra de filtros reutilizable (componente <x-barra-filtros>).
- * Usa solo tokens de theme.css / style.css para respetar claro/oscuro y tinte por rol.
+ * ==============================================================================
+ * ARCHIVO : public/css/barra-filtros.css
+ * QUÉ ES  : Estilos del componente reutilizable <x-barra-filtros>.
+ * CARGA   : Se agrega en el @push('styles') de las vistas de Gastos y Gastos Fijos.
+ * NOTAS   : Usa exclusivamente tokens de theme.css (claro/oscuro y tinte por rol).
+ * ==============================================================================
  */
 
 .filtros {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
+  width: 100%;
 }
 
+/* Cuadrícula de campos de filtro */
 .filtros__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 12px;
+  align-items: end;
 }
 
 .filtros__campo {
@@ -26,38 +33,48 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--on-surface-variant);
+  padding-left: 2px;
 }
 
+/* El campo de búsqueda ocupa el doble de espacio si hay lugar */
 .filtros__campo--busqueda {
   grid-column: span 2;
 }
 
-@media (max-width: 640px) {
-  .filtros__campo--busqueda { grid-column: span 1; }
+@media (max-width: 768px) {
+  .filtros__campo--busqueda {
+    grid-column: span 1;
+  }
 }
 
+/* Botones de acción */
 .filtros__acciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
 }
 
+/* Chips (etiquetas de filtros activos) */
 .filtros__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 4px;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line-strong);
+  margin-top: 4px;
 }
 
 .filtros__chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   padding: 4px 10px;
   font-size: 11.5px;
   font-weight: 600;
   border-radius: 999px;
   background: var(--surface-container);
   color: var(--on-surface-variant);
-  border: 1px solid var(--line);
+  border: 1px solid var(--outline-variant);
 }
