@@ -851,7 +851,7 @@ IMÁGENES (3):
                   <li class="flex items-center gap-3"><span class="lp-plan__check"><span
                         class="material-symbols-outlined">check</span></span>Todo lo de la cuenta personal</li>
                   <li class="flex items-center gap-3"><span class="lp-plan__check"><span
-                        class="material-symbols-outlined">check</span></span>Metas compartidas (máximo 2 personas)</li>
+                        class="material-symbols-outlined">check</span></span>Metas compartidas con varias personas</li>
                   <li class="flex items-center gap-3"><span class="lp-plan__check"><span
                         class="material-symbols-outlined">check</span></span>Invitaciones desde la app</li>
                   <li class="flex items-center gap-3"><span class="lp-plan__check"><span

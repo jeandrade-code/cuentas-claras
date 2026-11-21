@@ -1,58 +1,50 @@
-======================================================================
+=====================================================================
 CUENTAS CLARAS - ARQUITECTURA DEL PROYECTO
 Documento de contexto para cualquier persona o IA que vaya a trabajar en el código
-======================================================================
+=====================================================================
 Leer completo antes de escribir código. Resume QUÉ es el sistema, QUÉ está hecho,
 QUÉ falta, CÓMO está organizado, TODAS las rutas y las reglas que no se pueden romper.
-Versión: v4 — verificación directa del código real (2026-11-18), sobre la base de v3
-(2026-11-12).
-Fecha: 2026-11-18 (v4).
+Versión: v5 — reescritura completa sobre el código real (2026-11-20), sobre la base de v4
+(2026-11-18).
+Fecha: 2026-11-20 (v5).
 
-CAMBIOS RESPECTO A v3 (2026-11-12)  [NUEVO v4]:
-  · INGRESOS ADICIONALES: Nueva entidad `Ingreso` (tabla `ingresos`) para registrar 
-    dinero extra (freelance, bonos, ventas, etc.).
-  · REGLA 50/30/20 ACTUALIZADA: El ingreso total del mes ahora es 
-    `users.ingreso_mensual` + SUM(ingresos del mes). Todos los cálculos (Dashboard, 
-    Informe) usan esta nueva base.
-  · DASHBOARD: KPI de ingreso ahora es editable (modal con lápiz). Nueva tarjeta 
-    para gestionar ingresos adicionales. Gráfica de Ingresos vs Gastos (12 meses).
-  · INFORME: Se agregó el desglose (Base + Adicionales) al resumen. Se añadieron 
-    dos gráficas nuevas: Comparativa del mes y Tendencia 12 meses. Exportaciones 
-    (CSV/Word) actualizadas.
-  · FILTROS SERVER-SIDE: Implementado el componente reutilizable `<x-barra-filtros>`.
-    - Gastos: filtros por fechas, categoría y búsqueda.
-    - Gastos Fijos: filtros por categoría, estado y búsqueda (sin mes, siempre actual).
-  · CHART.JS: Gráficas reescritas usando líneas suavizadas con plugin personalizado 
-    para fondos alternados (bandas) en `resources/js/app.js`.
-  · LIMPIEZA TÉCNICA: Eliminado hack de `auth()->loginUsingId(1)` en `GastoController`.
-    Las validaciones manuales de dueño fueron reemplazadas por Policies.
-  · NUEVO SERVICIO: `ServicioIngresos` centraliza el cálculo del ingreso total.
-  · TESTS: 249 pruebas pasando (895 assertions).
+Copia de respaldo de la versión anterior (v4, sin los cambios de v5):
+  docs/juan/Arquitectura_Cuentas_Claras.respaldo-v4.txt
+  (creada el 2026-11-20 con Copy-Item antes de reescribir este archivo).
 
-CAMBIOS RESPECTO A v2 (2026-10-22)  [v3]:
-  · Conteo real de rutas: 76 mostradas por `php artisan route:list --except-vendor`
-    (75 con nombre + Route::fallback()). El v2 decía 70 (69 + fallback).
-  · Se agregaron a la lista de rutas (existen en el código, no en v2):
-      - GET  /robots.txt               (closure en routes/web.php)
-      - GET  /sitemap.xml              (SitemapController@index)
-      - GET  /informes/exportar/csv
-      - GET  /informes/exportar/word
-      - GET  /informes/historial/{id}/exportar/csv
-      - GET  /informes/historial/{id}/exportar/word
-  · Existe un SitemapController (no estaba en v2).
-  · Existen TRES comandos programados (no uno):
-      - alertas:gastos-fijos              (diario 07:00)
-      - informes:guardar-mensuales        (mensual, día 1 a las 00:05)
-      - informes:notificar-disponibles    (mensual, día 1 a las 07:05)
-  · Tipo de notificación nuevo real: 'informe_disponible'
-    (clave_unica = "informe_disponible:{YYYY-MM}").
-  · "Gastos hormiga": el código NO usa ServicioGastosHormiga. La regla vigente
-    está inline en InformeController::calcularMes() y es distinta
-    (frecuencia >= 5 && porcentaje >= 5). ServicioGastosHormiga existe como
-    código muerto (regla monto <= 20000 && frecuencia >= 3). Ver §18.
-  · GastoController@index y @create tenían un hack de dev (ver §18).
-  · Documentados lockForUpdate() y DB::transaction en ServicioMetas::invitar
-    y ServicioGastosFijos::marcarPagado.
+CAMBIOS RESPECTO A v4 (2026-11-18)  [NUEVO v5]:
+  · MÁSCARA DE MILES GLOBAL: todos los campos de dinero muestran puntos cada 3
+    dígitos ("1.000.000.000") y envían enteros al servidor.
+      - Cliente: public/js/money-mask.js (nuevo), cargado en layouts/base.blade.php.
+      - Servidor: app/Support/Monto.php (nuevo), con App\Support\Monto::normalizar().
+      - Se quitaron los formateadores sueltos (oninput en gastos/create y el script
+        del modal de ingreso en dashboard y ajustes/perfil).
+  · METAS COMPARTIDAS SIN LÍMITE: se eliminó ServicioMetas::MAX_PARTICIPANTES y el
+    mensaje "La meta ya tiene el máximo de 2 participantes". Ahora se puede invitar a
+    todas las personas que se quiera.
+  · APORTES VISIBLES: los participantes aceptados de una meta ven el historial
+    COMPLETO (quién aportó, cuándo y cuánto). Esto reemplaza la regla RQNF-03
+    ("cada quien ve solo su aporte"). El listado de metas sigue mostrando solo el
+    total conjunto; el detalle muestra el desglose.
+  · ABANDONAR YA NO CANCELA: quien abandona deja de participar; la meta sigue ACTIVA
+    mientras quede al menos un participante aceptado y el rol de creador se
+    transfiere. Si no queda nadie, la meta se cancela (historial intacto).
+  · CORREOS UNIFICADOS: alerta-seguridad.blade.php se rediseñó con la misma plantilla
+    visual de confirmar-cambio-correo y restablecer-contrasena (logo claro/oscuro,
+    hero, CTA, fallback, footer, modo oscuro). Los tres correos comparten el mismo
+    esqueleto y los mismos colores por rol.
+  · RUTAS REALES: 81 rutas (80 con nombre + Route::fallback()). El v4 decía 76.
+    Faltaban en el v4: GET /panel/ingresos (ingresos.index), GET /terminos y
+    GET /politica-de-privacidad.
+  · BASE DE DATOS REAL: 22 tablas (14 de negocio + 8 de Laravel), 22 migraciones,
+    14 modelos, 22 archivos en Http/Controllers (21 controladores + Controller
+    base), 9 servicios, 10 Policies y 17 FormRequests.
+  · TESTS: 247 pruebas pasando (951 assertions). Nuevo tests/Feature/CorreosTest.php
+    (renderiza los 3 correos para los 3 roles y verifica el diseño unificado).
+  · Se reescribieron las pruebas de MetasTest para los nuevos rules de metas.
+
+HISTORIA DEL DOCUMENTO
+  v1 (2026-10-07) → v2 (2026-10-22) → v3 (2026-11-12) → v4 (2026-11-18) → v5 (2026-11-20)
 
 ----------------------------------------------------------------------
 1. QUÉ ES EL SISTEMA
@@ -60,16 +52,17 @@ CAMBIOS RESPECTO A v2 (2026-10-22)  [v3]:
 Cuentas Claras es una aplicación web de finanzas personales y familiares, en español y en
 pesos colombianos (COP, siempre enteros, nunca decimales). Permite:
   - Registrar gastos diarios y administrar categorías (propias y del sistema).
-  - Registrar ingresos base (recurrentes) e ingresos adicionales (variables). [v4]
+  - Registrar ingresos base (recurrentes) e ingresos adicionales (variables).
   - Asignar un ícono propio a cada categoría (elegido de un catálogo de 16 opciones).
   - Registrar gastos fijos mensuales (arriendo, servicios...) con vencimientos y alertas
     automáticas 3 días antes.
   - Simular créditos (sistema francés) y guardar las simulaciones.
   - Ver un informe mensual contra la regla 50/30/20, exportarlo a CSV y a Word (.doc).
-  - Visualizar gráficas interactivas de Ingresos vs Gastos y distribución. [v4]
-  - Filtrar gastos y gastos fijos por fecha, categoría, texto y estado. [v4]
-  - Metas de ahorro INDIVIDUALES o COMPARTIDAS entre DOS usuarios "familiar" (máx. 2),
-    con privacidad de aportes.
+  - Visualizar gráficas interactivas de Ingresos vs Gastos y distribución.
+  - Filtrar gastos y gastos fijos por fecha, categoría, texto y estado.
+  - Metas de ahorro INDIVIDUALES o COMPARTIDAS con varias personas "familiar",
+    SIN límite de participantes, con el historial de aportes visible para todos
+    los participantes aceptados.
   - Cambiar el tipo de cuenta (estándar <-> familiar) desde Ajustes. Exclusivo para
     estandar y familiar; el admin no tiene acceso.
   - Cambiar el correo electrónico con verificación por enlace (token de un solo uso,
@@ -83,8 +76,10 @@ pesos colombianos (COP, siempre enteros, nunca decimales). Permite:
   - Onboarding tour guiado (7 pasos en dashboard, 6 en admin) con spotlight.
   - Foto de perfil circular, editable desde Ajustes/Perfil.
   - El administrador puede eliminar categorías del sistema SOLO si no tienen gastos.
-  - [NUEVO v3] robots.txt y sitemap.xml dinámicos para SEO (rutas públicas).
-  - [NUEVO v3] Chart.js empaquetado con Vite para las gráficas de informes.
+  - robots.txt y sitemap.xml dinámicos para SEO (rutas públicas).
+  - Chart.js empaquetado con Vite para las gráficas de informes.
+  - Escribir y leer montos con separador de miles (puntos) en TODOS los campos de
+    dinero, sin cambiar lo que se guarda (siempre entero COP).
 
 El diseño visual YA ESTÁ HECHO (vistas Blade + CSS + JS). EL DISEÑO NO SE CAMBIA.
 
@@ -102,30 +97,33 @@ HECHO (J1 - Fase 1):
   [x] Modo demo DESCARTADO.
 
 HECHO (J2 - Base de datos, 2026-10-05, Juan):
-  [x] 21 tablas con migraciones.
-  [x] 13 modelos en app/Models.
-  [x] Fábricas y semillas.
-  [x] tests/Feature/BaseDeDatosTest.php: 20 pruebas.
+  [x] 22 tablas en total (14 de negocio + 8 de Laravel) con migraciones.
+  [x] 14 modelos en app/Models.
+  [x] Fábricas (8) y semillas (4).
+  [x] tests/Feature/BaseDeDatosTest.php.
   [x] Campo users.consentimiento_datos_at.
 
-HECHO (J3 - Autenticación, 2026-10-06, Juan; 32 pruebas):
+HECHO (J3 - Autenticación, 2026-10-06, Juan):
   [x] Registro, login, logout y recuperación de contraseña.
   [x] Límite de 5 intentos por minuto; mensajes genéricos.
   [x] Rutas privadas exigen 'auth'.
 
 HECHO (J4 - Roles, permisos y aislamiento, 2026-10-06, Juan):
-  [x] Middleware CuentaActiva y RolRequerido.
-  [x] Policies: Gasto, GastoFijo, SimulacionCredito, Notificacion, Informe, Categoria, Ingreso [v4].
+  [x] Middleware CuentaActiva, RolRequerido, ExpirarSesionPorInactividad.
+  [x] Policies: Gasto, GastoFijo, SimulacionCredito, Notificacion, Informe,
+      Categoria, Ingreso, Meta, ParticipacionMeta, AporteMeta.
   [x] Scope delUsuario (trait PerteneceAUsuario).
   [x] Se responde 403 cuando el recurso existe pero es ajeno.
 
-HECHO (J5 - Metas compartidas, 2026-10-07; reapertura 2026-10-08):
+HECHO (J5 - Metas compartidas, 2026-10-07; reapertura 2026-10-08; v5 2026-11-20):
   [x] ServicioMetas completo (crear, invitar, aceptar, rechazar, aportar, avance,
       finalizar, abandonar, C6).
   [x] Metas INDIVIDUALES o COMPARTIDAS.
-  [x] PRIVACIDAD: cada quien ve su historial y el TOTAL conjunto.
+  [x] [v5] SIN límite de participantes; se puede invitar a varias personas.
+  [x] [v5] Los participantes aceptados ven el historial completo de aportes.
+  [x] [v5] Abandonar ya no cancela la meta si queda alguien; se transfiere el creador.
   [x] ServicioCuentas::cambiarTipo (C7 parcial).
-  [x] Metas pasaron al GRUPO C (estandar + familiar).
+  [x] Metas en el GRUPO C (estandar + familiar).
 
 HECHO (Modo claro/oscuro + tinte + transiciones, 2026-10-14):
   [x] public/js/theme.js, theme.css, transiciones.css/js.
@@ -138,16 +136,17 @@ HECHO (J6 - Alertas y notificaciones, 2026-10-16, Juan):
 
 HECHO (J8a - ServicioCuentas::eliminarCuenta, 2026-10-16, Juan):
   [x] No permite eliminar al último admin activo.
-  [x] Cancela metas compartidas activas y avisa al otro.
+  [x] [v5] Cancela las metas compartidas activas del usuario y avisa a los demás.
 
 HECHO (J8 - Dashboard, 2026-10-16, Juan):
   [x] DashboardController@index con métricas, 50/30/20, vencimientos, últimos gastos.
-  [x] tests/Feature/DashboardTest.php: 8 pruebas.
+  [x] Modal para editar el ingreso base (panel.ingreso-base.update).
 
 HECHO (J7 - Administración, 2026-10-16, Juan):
-  [x] Migración #23: categorias.activa + índice (user_id, activa).
+  [x] Migración categorias.activa + índice (user_id, activa).
   [x] ServicioCuentas: cambiarRol, suspender, reactivar.
-  [x] Admin\UsuarioController, CategoriaSistemaController, EstadisticaController.
+  [x] Admin\UsuarioController, CategoriaSistemaController, EstadisticaController,
+      PanelController, AuditoriaController.
 
 HECHO (V1 a V5 - Créditos, Informes, Ajustes, Revisión visual):
   [x] CalculadoraCredito, GeneradorInforme, AjustesController.
@@ -165,70 +164,90 @@ HECHO (Automatización de Informes y Gastos Hormiga, 2026-11-12 v3):
   [x] Comandos programados de guardado y notificación de informes.
   [x] Exportación a CSV y Word. Chart.js con Vite. Sitemap.xml.
 
-HECHO (NUEVO v4 - Ingresos Adicionales y Filtros, 2026-11-18):
+HECHO (v4 - Ingresos Adicionales y Filtros, 2026-11-18):
   [x] Migración `create_ingresos_table`.
   [x] Migración `add_ingresos_adicionales_to_informes_table`.
   [x] Modelo `Ingreso` + Relación `User::ingresos()`.
   [x] Servicio `ServicioIngresos`.
-  [x] Controlador `IngresoController` (store, update, destroy).
+  [x] Controlador `IngresoController` (index, store, update, destroy).
   [x] FormRequest `UpdateIngresoBaseRequest`.
   [x] Policy `IngresoPolicy`.
-  [x] Rutas nuevas en `panel.php`.
+  [x] Rutas nuevas en `panel.php` (ingresos.index/store/update/destroy).
   [x] Dashboard rediseñado (KPI editable, tarjeta de ingresos, gráficas de línea).
   [x] Informe actualizado (cálculos sobre ingreso total, gráficas comparativas).
   [x] Componente `<x-barra-filtros>` y CSS `barra-filtros.css`.
   [x] Filtros server-side en `GastoController` y `GastoFijoController`.
   [x] Tour de onboarding actualizado (nuevos pasos).
-  [x] Tests: 249 passing (895 assertions).
+
+HECHO (v5 - Máscara de miles, metas sin límite, aportes visibles, correos, 2026-11-20):
+  [x] app/Support/Monto.php (normalizador único de montos en el servidor).
+  [x] public/js/money-mask.js (máscara global de miles en el navegador).
+  [x] data-money en todos los inputs de dinero; quitados los oninput duplicados.
+  [x] ServicioMetas sin MAX_PARTICIPANTES; SIN_MSG_LLENA eliminado.
+  [x] MetaController@show carga TODOS los aportes de la meta con el nombre de quien
+      aportó; AporteMetaPolicy@view permite a los participantes aceptados.
+  [x] ServicioMetas::abandonar reescrito (la meta sigue activa si queda alguien).
+  [x] resources/views/emails/alerta-seguridad.blade.php rediseñado con el diseño
+      canónico; AlertaSeguridad pasa el $rol a la vista.
+  [x] tests/Feature/CorreosTest.php: render real de los 3 correos x 3 roles.
+  [x] tests/Feature/MetasTest.php actualizado (37 pruebas).
+  [x] Backup del doc v4: docs/juan/Arquitectura_Cuentas_Claras.respaldo-v4.txt.
+  [x] Tests: 247 passing (951 assertions).
 
 EN CURSO:
   N5 (Nikol): landing final y páginas legales.
 
 PENDIENTE J9.2:
   [ ] 2FA (TOTP) para usuarios y admin.
-  [ ] composer audit.
+  [ ] composer audit en el flujo de deploy (ya está en deploy.sh como paso 2).
   [ ] Script backup-cuentas-claras.sh.
 
-.env DE DESARROLLO: copiar .env.example a .env, php artisan key:generate,
-APP_ENV=local, APP_DEBUG=true, APP_LOCALE=es, DB_CONNECTION=sqlite,
+.ENV DE DESARROLLO: copiar .env.example a .env, php artisan key:generate,
+APP_ENV=local, APP_DEBUG=true, APP_LOCALE=es, DB_CONNECTION=sqlite (o MySQL),
 SESSION_DRIVER=database, SESSION_LIFETIME=480, CACHE_STORE=database,
 QUEUE_CONNECTION=database, MAIL_MAILER=log, AUTH_PASSWORD_RESET_EXPIRE=30.
 Primera vez: php artisan migrate:fresh --seed.
 Además: php artisan storage:link (necesario para foto de perfil y adjuntos).
-Además  [NUEVO v3]: npm install && npm install chart.js && npm run build.
-
-ENTORNO LOCAL (2026-10-22):
-  · PHP 8.4.0 vía Laravel Herd en /c/Users/juane/.config/herd-lite/bin/php.
-  · Composer vía Herd en /c/Users/juane/.config/herd-lite/bin/composer.phar.
+Además: npm install && npm install chart.js && npm run build.
+Copia local usada hoy: MySQL (db_cuentas_claras) con el .env del desarrollador.
 
 ----------------------------------------------------------------------
 3. STACK Y CONFIGURACIÓN
 ----------------------------------------------------------------------
-  Backend ........ PHP 8.4 + Laravel 11/12 (bootstrap/app.php).
+  Backend ........ PHP ^8.3 + Laravel ^13.17 (bootstrap/app.php).
   Vistas ......... Blade. Sin Vite compilado para CSS, PERO se usa Vite para
-                   empaquetar Chart.js (resources/js/app.js).  [NUEVO v3]
+                   empaquetar Chart.js (resources/js/app.js).
   Estilos ........ public/css/style.css · theme.css · transiciones.css ·
-                   menu-usuario.css + un CSS por pantalla
-                   (+ onboarding.css para el tour).
-  Scripts ........ shell.js · theme.js · transiciones.js ·
-                   simulador-de-creditos.js · crear-usuario.js
-                   (+ onboarding.js para el tour).
+                   menu-usuario.css + un CSS por pantalla (+ onboarding.css).
+  Scripts ........ shell.js · theme.js · transiciones.js · money-mask.js [v5] ·
+                   simulador-de-creditos.js · crear-usuario.js · onboarding.js ·
+                   auth-forms.js · landing-page.js · landing-header.js.
   Build Frontend . npm install && npm install chart.js && npm run build.
-  Base de datos .. SQLite en desarrollo. Pruebas: SQLite en memoria.
+  Base de datos .. SQLite en desarrollo (o MySQL). Pruebas: SQLite en memoria.
   Idioma/moneda .. español; COP en enteros. Zona horaria America/Bogota.
   Tema ........... claro | oscuro en <html data-theme="...">.
   Tipo de cuenta . 'estandar' | 'familiar' | 'administrador' en
                    <html data-account-type="...">.
-  Correos ........ MAIL_MAILER=log en desarrollo.
+  Correos ........ MAIL_MAILER=log en desarrollo; SMTP/Gmail en producción.
   Sesión ......... SESSION_DRIVER=database; SESSION_LIFETIME=480.
                    Expiración efectiva: 15 minutos vía middleware 'sesion.inactividad'.
+  Formato código . Laravel Pint (vendor/bin/pint). Ejecutar antes de commitear.
 
-DEPENDENCIAS COMPOSER (2026-10-22):
-  Actuales: laravel/framework, laravel/tinker.
+DEPENDENCIAS COMPOSER (composer.json, 2026-11-20):
+  require: php ^8.3, laravel/framework ^13.17, laravel/tinker ^3.0.
+  require-dev: fakerphp/faker, laravel/pail, laravel/pao, laravel/pint ^1.27,
+               mockery, nunomaduro/collision, phpunit/phpunit ^12.5.
   Pendientes de instalar (2FA): pragmarx/google2fa, bacon/bacon-qr-code.
   Para producción con S3/R2: league/flysystem-aws-s3-v3.
 
-CABECERAS HTTP DE SEGURIDAD (2026-10-22):
+VARIABLES DE .ENV QUE IMPORTAN:
+  APP_KEY, APP_URL (la URL del sitemap y los correos salen de aquí),
+  MAIL_MAILER/HOST/PORT/USERNAME/PASSWORD/FROM_ADDRESS/FROM_NAME,
+  AUTH_PASSWORD_RESET_EXPIRE=30 (minutos del enlace de contraseña),
+  SESSION_LIFETIME (>= 16 para que el middleware de inactividad sea el que corta),
+  LEGAL_* (datos de las páginas legales; ver §20).
+
+CABECERAS HTTP DE SEGURIDAD:
   Middleware App\Http\Middleware\SecurityHeaders (registrado en bootstrap/app.php).
   Aplica: X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, CSP, HSTS.
 
@@ -239,19 +258,29 @@ ALMACENAMIENTO DE ARCHIVOS (avatares, adjuntos futuros):
   Setup dev ....... php artisan storage:link.
   Producción ...... (a) symlink local en VPS, (b) S3/R2 con league/flysystem-aws-s3-v3.
 
+MIDDLEWARE REGISTRADOS (bootstrap/app.php):
+  cuenta.activa ..... App\Http\Middleware\CuentaActiva
+  rol ............... App\Http\Middleware\RolRequerido
+  sesion.inactividad  App\Http\Middleware\ExpirarSesionPorInactividad
+  SecurityHeaders ... se APPENDe a todos los grupos (no es alias).
+  redirectUsersTo ... al hacer login el admin va a admin.panel, el resto a panel.
+
 ----------------------------------------------------------------------
 4. ROLES (3) Y QUÉ PUEDE HACER CADA UNO
 ----------------------------------------------------------------------
   estandar ........ gastos, categorías, gastos fijos, notificaciones, simulador,
-                    informes, panel, ajustes y METAS INDIVIDUALES.
-                    [v4] Puede registrar INGRESOS ADICIONALES.
-  familiar ........ todo lo del estándar + metas COMPARTIDAS y puede ACEPTAR
-                    invitaciones a metas compartidas.
-                    [v4] Puede registrar INGRESOS ADICIONALES.
+                    informes, panel, ajustes, ingresos adicionales y METAS
+                    INDIVIDUALES. Puede recibir invitaciones a metas, pero para
+                    aceptarlas debe cambiar a familiar.
+  familiar ........ todo lo del estándar + metas COMPARTIDAS (sin límite de
+                    personas), puede ACEPTAR invitaciones, puede registrar
+                    ingresos adicionales.
   administrador ... SOLO administración. En Ajustes, únicamente `perfil` y
                     `confirmar-correo`. NO tiene ingreso mensual ni ingresos
                     adicionales (recibe 403). NUNCA ve montos ni datos financieros.
                     Puede eliminar categorías del sistema SOLO si no tienen gastos.
+                    Nunca participa en metas (MetaPolicy/ParticipacionMetaPolicy lo
+                    bloquean antes de llegar al servicio).
 
 RE-AUTENTICACIÓN:
   El admin debe ingresar su contraseña actual para:
@@ -265,80 +294,132 @@ RE-AUTENTICACIÓN:
   (R) = ya existe · (F) = falta crearlo durante el desarrollo
 
   app/
-    Http/Controllers/ ........ (R) Auth/*, MetaController, AporteMetaController,
+    Http/Controllers/ ........ (R) Auth/{RegistroController, LoginController,
+                               PasswordResetController}, MetaController,
+                               AporteMetaController, InvitacionMetaController,
                                SimulacionCreditoController, AjustesController,
                                GastoFijoController, InformeController,
                                NotificacionController, DashboardController,
-                               CategoriaController, GastoController, SitemapController,
-                               IngresoController [NUEVO v4],
+                               CategoriaController, GastoController, IngresoController,
+                               SitemapController,
                                Admin/{PanelController, UsuarioController,
                                CategoriaSistemaController, EstadisticaController,
-                               AuditoriaController}
-    Http/Middleware/ ......... (R) CuentaActiva, RolRequerido, ExpirarSesion, SecurityHeaders.
-    Http/Requests/ ........... (R) Auth/*, Metas/*, Admin/*, Categorias/*,
-                               UpdatePerfilRequest, UpdateIngresoBaseRequest [v4].
-    Notifications/ ........... (R) RestablecerContrasena, ConfirmarCambioCorreo, AlertaSeguridad.
+                               AuditoriaController}.
+    Http/Middleware/ ......... (R) CuentaActiva, RolRequerido,
+                               ExpirarSesionPorInactividad, SecurityHeaders.
+    Http/Requests/ ........... (R) Auth/{LoginRequest, RegistroRequest,
+                               RestablecerContrasenaRequest, SolicitarEnlaceRequest},
+                               Metas/{StoreMetaRequest, StoreAporteMetaRequest,
+                               InvitarMetaRequest},
+                               Admin/{ActualizarEstadoRequest, ActualizarRolRequest,
+                               EliminarUsuarioRequest, EliminarCategoriaSistemaRequest,
+                               StoreCategoriaSistemaRequest,
+                               UpdateCategoriaSistemaRequest},
+                               Categorias/StoreCategoriaRequest,
+                               StoreSimulacionRequest, UpdatePerfilRequest,
+                               UpdateIngresoBaseRequest.
+    Notifications/ ........... (R) RestablecerContrasena, ConfirmarCambioCorreo,
+                               AlertaSeguridad.
     Models/ .................. (R) User, Categoria, Gasto, GastoFijo, PagoGastoFijo,
                                SimulacionCredito, Informe, DetalleInforme, Meta,
-                               ParticipacionMeta, AporteMeta, Notificacion, Auditoria.
-                               Ingreso [NUEVO v4].
+                               ParticipacionMeta, AporteMeta, Notificacion, Auditoria,
+                               Ingreso.
     Policies/ ................ (R) PoliticaDeDueno, GastoPolicy, GastoFijoPolicy,
                                SimulacionCreditoPolicy, NotificacionPolicy,
                                InformePolicy, CategoriaPolicy, MetaPolicy,
-                               ParticipacionMetaPolicy, AporteMetaPolicy, IngresoPolicy [v4].
+                               ParticipacionMetaPolicy, AporteMetaPolicy, IngresoPolicy.
     Services/ ................ (R) CalculadoraCredito, ServicioMetas, ServicioCuentas,
                                ServicioGastosFijos, ServicioNotificaciones,
                                GeneradorInforme, Auditoria, ServicioGastosHormiga,
-                               ServicioIngresos [NUEVO v4].
-    Console/ ................. (R) Commands/GenerarAlertasGastosFijos.php,
-                               Commands/GuardarInformesMensuales.php,
-                               Commands/NotificarInformesMensualesDisponibles.php.
+                               ServicioIngresos.
+    Support/ ................. (R) Monto.php [v5] — normalizador de montos (ver §12).
+    Console/Commands/ ........ (R) GenerarAlertasGastosFijos,
+                               GuardarInformesMensuales,
+                               NotificarInformesMensualesDisponibles.
+    Providers/ ............... (R) AppServiceProvider (View Composer C8).
   bootstrap/app.php .......... (R) alias 'cuenta.activa', 'rol', 'sesion.inactividad'.
-  database/migrations/ ....... (R) 2026_11_18_000000_create_ingresos_table.php [v4],
-                               2026_11_18_000001_add_ingresos_adicionales_to_informes_table.php [v4].
+  database/migrations/ ....... (R) 22 migraciones (ver §9).
+  database/factories/ ........ (R) UserFactory, CategoriaFactory, GastoFactory,
+                               GastoFijoFactory, MetaFactory, NotificacionFactory,
+                               PagoGastoFijoFactory, SimulacionCreditoFactory.
+  database/seeders/ .......... (R) DatabaseSeeder, CategoriaSeeder, UsuariosSeeder,
+                               DatosDePruebaSeeder.
   routes/
     web.php .................. (R) ÍNDICE + robots.txt + sitemap.xml + Grupos A-C y E.
+    console.php .............. (R) Schedule de los 3 comandos (ver §18).
     modulos/ ................. (R) publico, auth, ajustes, panel, gastos, gastos-fijos,
                                notificaciones, creditos, informes, metas, admin.
   resources/views/
-    components/ .............. (R) header, footer, sidebar, topbar, toast, logo,
-                               categoria-icono, user-avatar, onboarding-tour, auth-background.
-                               barra-filtros.blade.php [NUEVO v4].
-    app/ ..................... (R) dashboard, gastos/, categorias/, gastos-fijos/,
-                               notificaciones/, creditos/, informes/, metas/, ajustes/.
+    layouts/ ................. (R) base, app, admin, publico.
+    components/ .............. (R) header, footer, sidebar, sidebar-admin, topbar,
+                               toast, logo, categoria-icono, user-avatar,
+                               onboarding-tour, auth-background, barra-filtros.
+    app/ ..................... (R) dashboard, gastos/{index,create,edit},
+                               categorias/index, gastos-fijos/index,
+                               notificaciones/index, creditos/{simulador,historial},
+                               informes/{actual,historial,exportar-word},
+                               ingresos/index, metas/{index,show,invitaciones},
+                               ajustes/{perfil,tipo-cuenta,eliminar-cuenta,_tabs}.
     admin/ ................... (R) panel, usuarios, categorias, estadisticas, auditoria.
-  public/css ................. (R) style.css, theme.css, transiciones.css, menu-usuario.css,
-                               onboarding.css + un CSS por pantalla.
-                               dashboard-ingresos.css [v4], barra-filtros.css [v4].
-  public/js .................. (R) shell.js, theme.js, transiciones.js, simulador-de-creditos.js,
-                               crear-usuario.js, onboarding.js.
+    emails/ .................. (R) confirmar-cambio-correo, restablecer-contrasena,
+                               alerta-seguridad [v5 rediseñado].
+    publico/ ................. (R) landing, terminos-y-condiciones,
+                               politica-de-privacidad, iniciar-sesion, crear-usuario,
+                               recuperar-contrasena, restablecer-contrasena.
+    errors/ .................. (R) 403, 404.
+  public/css ................. (R) 29 archivos: style.css, theme.css,
+                               transiciones.css, menu-usuario.css, onboarding.css,
+                               barra-filtros.css, dashboard-principal.css,
+                               dashboard-ingresos.css, gastos.css, categorias.css,
+                               gastos-fijos.css, notificaciones.css,
+                               simulador-de-creditos.css, historial-simulaciones.css,
+                               informes-50-30-20.css, informes-historial.css,
+                               ajustes.css, metas-compartidas.css, detalle-meta.css,
+                               invitaciones-metas.css, landing-page.css, legal.css,
+                               auth-background.css, auth-forms.css,
+                               crear-usuario.css, admin-panel.css,
+                               admin-usuarios.css, admin-categorias.css,
+                               admin-estadisticas.css.
+  public/js .................. (R) shell.js, theme.js, transiciones.js,
+                               money-mask.js [v5], simulador-de-creditos.js,
+                               crear-usuario.js, onboarding.js, auth-forms.js,
+                               landing-page.js, landing-header.js.
+  resources/js ............... (R) app.js (Chart.js + plugin fondoBandas).
   tests/ ..................... (R) tests/Feature/*, tests/Feature/Admin/*, tests/Unit/*.
-                               IngresoTest.php [v4], GastosFiltrosTest.php [v4].
+  docs/ ...................... (R) DECISIONES.md, Guia_BD_para_el_equipo.txt,
+                               Reparto_Trabajo_*.txt, backend/00..09 (contratos),
+                               juan/* (documentación por tarea, deploy.sh y ESTE doc).
 
 ARCHIVOS COMPARTIDOS (solo Juan): public/css/*, public/js/*, layouts/*, components/*,
-errors/*, emails/*, routes/*, migrations/*, config/*.
+errors/*, emails/*, routes/*, migrations/*, config/*, app/Support/*, docs/juan/*.
 
 ----------------------------------------------------------------------
 6. PANTALLAS: VISTA, CSS Y DUEÑO
 ----------------------------------------------------------------------
   Vista (resources/views/...)             CSS (public/css/...)                 Dueño
   errors/403, 404                         — (theme.css bloque 9)               Juan
-  publico/landing, terminos, privacidad   landing-page, etc.                   Nikol N5
-  publico/iniciar-sesion, crear-usuario   iniciar-sesion, crear-usuario        Juan J3
-  publico/recuperar, restablecer          recuperar, restablecer               Juan J3
+  publico/landing, terminos, privacidad   landing-page.css, legal.css        Nikol N5
+  publico/iniciar-sesion, crear-usuario   auth-forms.css, crear-usuario.css  Juan J3
+  publico/recuperar, restablecer          auth-background.css                Juan J3
   sitemap                                 — (inline XML)                       Juan (v3)
-  app/dashboard                           dashboard-principal + dashboard-ingresos  Juan J8 [v4]
-  app/gastos/index                        gastos (+ barra-filtros)             Nikol N1 [v4]
-  app/categorias/index                    categorias                           Nikol N2
-  app/gastos-fijos/index                  gastos-fijos (+ barra-filtros)       Nikol N3 [v4]
-  app/notificaciones/index                notificaciones                       Nikol N4
-  app/creditos/simulador                  simulador-de-creditos                Valeria V1
-  app/creditos/historial                  historial-simulaciones               Valeria V2
-  app/informes/actual                     informes-50-30-20                    Valeria V3 [v4]
-  app/informes/historial                  informes-historial                   Valeria V3
-  app/ajustes/perfil                      ajustes                              Valeria V4
-  app/metas/index, show                   metas-compartidas, detalle-meta      Juan J5
-  admin/panel, usuarios, categorias       admin-estadisticas, etc.             Juan J7
+  app/dashboard                           dashboard-principal + dashboard-ingresos  Juan J8
+  app/gastos/index                        gastos.css (+ barra-filtros)        Nikol N1
+  app/gastos/create, edit                 gastos.css                          Nikol N1
+  app/categorias/index                    categorias.css                      Nikol N2
+  app/gastos-fijos/index                  gastos-fijos.css (+ barra-filtros)  Nikol N3
+  app/notificaciones/index                notificaciones.css                  Nikol N4
+  app/creditos/simulador                  simulador-de-creditos.css          Valeria V1
+  app/creditos/historial                  historial-simulaciones.css         Valeria V2
+  app/informes/actual                     informes-50-30-20.css              Valeria V3
+  app/informes/historial                   informes-historial.css             Valeria V3
+  app/ingresos/index                      barra-filtros.css                   Juan (v4)
+  app/ajustes/perfil                      ajustes.css                         Valeria V4
+  app/ajustes/tipo-cuenta                 ajustes.css                         Valeria V4
+  app/ajustes/eliminar-cuenta             ajustes.css                         Valeria V4
+  app/metas/index, show                   metas-compartidas.css, detalle-meta.css  Juan J5
+  app/metas/invitaciones                  invitaciones-metas.css             Juan J5
+  admin/panel, usuarios, categorias       admin-*.css                         Juan J7
+  admin/estadisticas, auditoria           admin-estadisticas.css              Juan J7
 
 ----------------------------------------------------------------------
 7. RUTAS: URL Y NOMBRES DEFINITIVOS, NO SE CAMBIAN
@@ -346,13 +427,16 @@ errors/*, emails/*, routes/*, migrations/*, config/*.
 Middleware del bloque privado: ['sesion.inactividad', 'auth', 'cuenta.activa'].
 Los subgrupos (B financiero, C, E) añaden 'rol:...' encima.
 NOTA: logout (POST /cerrar-sesion) está SOLO con 'auth'.
+Conteo real: 81 rutas (80 con nombre + Route::fallback()).
 
 PREVIO / SEO (fuera de grupos, en routes/web.php)
 GET    /robots.txt                                      robots              (closure, sin middleware)
 GET    /sitemap.xml                                     sitemap             SitemapController@index
 
-GRUPO A  PÚBLICAS (sin sesion, login/registro con 'guest')
+GRUPO A  PÚBLICAS (sin sesión; login/registro con 'guest')
 GET    /                                                inicio
+GET    /politica-de-privacidad                          politica
+GET    /terminos                                        terminos
 GET    /iniciar-sesion                                  login
 POST   /iniciar-sesion                                  login.entrar
 GET    /crear-usuario                                   registro
@@ -363,7 +447,7 @@ GET    /restablecer-contrasena/{token}                  password.reset
 POST   /restablecer-contrasena                          password.update                (throttle:5,1)
 
 GRUPO B  CON SESION (sesion.inactividad + auth + cuenta.activa)
-POST   /cerrar-sesion                                   logout
+POST   /cerrar-sesion                                   logout                      (solo 'auth')
 GET    /ajustes/perfil                                  ajustes.perfil
 PUT    /ajustes/perfil                                  ajustes.perfil.update
 GET    /ajustes/confirmar-correo/{token}                ajustes.confirmar-correo
@@ -377,10 +461,11 @@ DELETE /ajustes/eliminar-cuenta                         ajustes.eliminar-cuenta.
 
 GRUPO C  ESTANDAR Y FAMILIAR (auth + cuenta.activa + rol:estandar,familiar)
 GET    /panel                                           panel
-PUT    /panel/ingreso-base                              panel.ingreso-base.update      [NUEVO v4]
-POST   /panel/ingresos                                  ingresos.store                 [NUEVO v4]
-PUT    /panel/ingresos/{ingreso}                        ingresos.update                [NUEVO v4]
-DELETE /panel/ingresos/{ingreso}                        ingresos.destroy               [NUEVO v4]
+PUT    /panel/ingreso-base                              panel.ingreso-base.update
+POST   /panel/ingresos                                  ingresos.store
+GET    /panel/ingresos                                  ingresos.index
+PUT    /panel/ingresos/{ingreso}                        ingresos.update
+DELETE /panel/ingresos/{ingreso}                        ingresos.destroy
 
 GET    /gastos                                          gastos.index
 GET    /gastos/nuevo                                    gastos.create
@@ -436,6 +521,14 @@ PATCH  /admin/categorias/{categoria}/desactivar         admin.categorias.desacti
 DELETE /admin/categorias/{categoria}                    admin.categorias.destroy       (throttle:30,1) (reauth: password)
 GET    /admin/estadisticas                              admin.estadisticas
 GET    /admin/auditoria                                 admin.auditoria
+
+CUALQUIER OTRA URL -> Route::fallback() -> errors/404 (404, dentro del bloque privado).
+
+REGLAS DE ORDEN DE RUTAS (no romper):
+  · /metas/invitaciones va ANTES de /metas/{meta} (si no, {meta} se traga "invitaciones").
+  · {meta} y {participacion} usan ->whereNumber().
+  · Los nombres de ruta NUNCA se cambian (ver docs/backend/00-rutas.php).
+
 ----------------------------------------------------------------------
 8. CÓMO PASAR UNA RUTA DE MAQUETA A REAL
 ----------------------------------------------------------------------
@@ -452,6 +545,39 @@ GET    /admin/auditoria                                 admin.auditoria
 Dinero = enteros en pesos. Única columna decimal: tasa_mensual (5,2) y
 porcentajes del informe. Nombres en español salvo users.
 
+TABLAS (22 en total: 14 de negocio + 8 de Laravel)
+  De negocio: users, ingresos, categorias, gastos, gastos_fijos, pagos_gasto_fijo,
+               simulaciones_credito, informes, detalles_informe, metas,
+               participaciones_meta, aportes_meta, notificaciones, auditorias.
+  De Laravel: cache, cache_locks, jobs, job_batches, failed_jobs, migrations,
+              sessions, password_reset_tokens.
+
+MIGRACIONES (22, en database/migrations/)
+  0001_01_01_000000_create_users_table.php
+  0001_01_01_000001_create_cache_table.php
+  0001_01_01_000002_create_jobs_table.php
+  2026_10_05_000001_create_categorias_table.php
+  2026_10_05_000002_create_gastos_table.php
+  2026_10_05_000003_create_gastos_fijos_table.php
+  2026_10_05_000004_create_pagos_gasto_fijo_table.php
+  2026_10_05_000005_create_simulaciones_credito_table.php
+  2026_10_05_000006_create_informes_table.php        (crea informes y detalles_informe)
+  2026_10_05_000007_create_metas_table.php          (crea metas, participaciones_meta
+                                                     y aportes_meta)
+  2026_10_05_000008_create_notificaciones_table.php
+  2026_10_05_000009_agregar_consentimiento_a_users_table.php
+  2026_10_07_100000_add_compartida_to_metas_table.php
+  2026_10_16_163307_agregar_activa_a_categorias_table.php
+  2026_10_17_100000_add_pending_email_to_users_table.php
+  2026_10_17_120000_add_pending_email_expires_to_users_table.php
+  2026_10_20_155857_agregar_icono_a_categorias_table.php
+  2026_10_22_000000_crear_auditorias_table.php
+  2026_10_22_000001_agregar_login_ip_a_users_table.php
+  2026_10_22_100000_agregar_foto_perfil_a_users_table.php
+  2026_11_18_000000_create_ingresos_table.php
+  2026_11_18_000001_add_ingresos_adicionales_to_informes_table.php
+
+COLUMNAS
   users ................. id, nombre, cedula (única), email (único), password (hash),
                           rol (estandar|familiar|administrador, default estandar),
                           activo (bool, default true),
@@ -476,12 +602,12 @@ porcentajes del informe. Nombres en español salvo users.
                             la BD (ver §17).
                           · PENDIENTE J9.2: two_factor_secret (text, nullable),
                             two_factor_confirmed_at (timestamp, nullable).
-                            
-  ingresos [NUEVO v4] ... id, user_id (FK), monto (BigInt), fecha (Date), 
-                          descripcion (String 150, nullable), fuente (String 50, nullable), 
-                          timestamps. 
-                          · Sin categoría (decisión #75). 
-                          · user_id tiene cascadeOnDelete.
+
+  ingresos .............. id, user_id (FK cascadeOnDelete), monto (BigInt),
+                          fecha (Date), descripcion (String 150, nullable),
+                          fuente (String 50, nullable), timestamps.
+                          · Sin categoría (decisión #75).
+                          · FUENTES: freelance, bono, regalo, venta, otro.
 
   categorias ............ id, user_id (NULL = del sistema), nombre (50),
                           bloque (necesidades|discrecionales|ahorro),
@@ -498,8 +624,8 @@ porcentajes del informe. Nombres en español salvo users.
                           · único (gasto_fijo_id, periodo)
   simulaciones_credito .. id, user_id, nombre, monto, tasa_mensual, plazo_meses,
                           cuota, total_pagar, intereses
-  informes .............. id, user_id, anio, mes, ingreso (BigInt), 
-                          ingresos_adicionales (BigInt, default 0) [NUEVO v4], 
+  informes .............. id, user_id, anio, mes, ingreso (BigInt),
+                          ingresos_adicionales (BigInt, default 0),
                           total_gastado, timestamps
                           · único (user_id, anio, mes)
                           · 'ingreso' guarda el total (base + adicionales).
@@ -510,9 +636,14 @@ porcentajes del informe. Nombres en español salvo users.
                           · sin created_at/updated_at ($timestamps = false).
   metas ................. id, creador_id, nombre, monto_objetivo, fecha_limite,
                           estado, compartida
+                          · estados: activa | completada | cancelada.
+                          · NO hay columna de monto actual: el avance se CALCULA.
   participaciones_meta .. id, meta_id, user_id, estado_invitacion, fecha_union
                           · único (meta_id, user_id)
+                          · estados: pendiente | aceptada | rechazada | abandonada.
+                          · NO hay límite de participantes por meta [v5].
   aportes_meta .......... id, meta_id, user_id, monto, fecha
+                          · historial inmutable (nadie edita ni borra).
   notificaciones ........ id, user_id, tipo, mensaje, estado, pago_gasto_fijo_id,
                           meta_id, clave_unica
                           · único (user_id, clave_unica)
@@ -526,7 +657,7 @@ porcentajes del informe. Nombres en español salvo users.
                             elimina el admin que hizo la acción.
                           · modelo_id sin FK: histórico sobrevive al borrado.
 
-Tipos de notificación (ServicioNotificaciones::TIPO_*)  [NUEVO v3]:
+Tipos de notificación (ServicioNotificaciones::TIPO_*):
   por_vencer, vencido, invitacion_meta,
   invitacion_meta_requiere_familiar, respuesta_meta,
   meta_finalizada, meta_abandonada, informe_disponible.
@@ -543,16 +674,18 @@ Ayudas útiles:
   Categoria::ICONOS
   Categoria::activas()  ·  Categoria::esDelSistema()  ·  Categoria::iconoResuelto()
   Gasto::delUsuario($id)  ·  Gasto::delPeriodo($anio, $mes)
-  Ingreso::delUsuario($id) · Ingreso::delPeriodo($anio, $mes)  [NUEVO v4]
+  Ingreso::delUsuario($id) · Ingreso::delPeriodo($anio, $mes)
   Meta::delParticipante($id)  ·  Meta::totalConjunto()  ·  Meta::porcentaje()
   Meta::objetivoAlcanzado()
   Meta::aportesDelUsuario($id, $desde = null, $hasta = null)
   Meta::esCompartida()  (default true si el atributo no está cargado)
+  Meta::esParticipante($usuario)  (participante ACEPTADO)
   Categoria::gastosFijos()
   Auditoria::registrar($accion, $modelo, $modeloId, $antes, $despues)  (estático)
   User::esIpNueva($ip)
   User::registrarLogin($ip, $ua)  ·  User::rutaPanel()
   User::avatar_url  (accessor)
+  Monto::normalizar($valor)  [v5] — normaliza un monto escrito por la persona.
 
 Alcance "del usuario actual": Modelo::delUsuario(auth()->id()) en listados y
   totales; para un registro puntual, $this->authorize('view|update|delete',
@@ -560,7 +693,7 @@ Alcance "del usuario actual": Modelo::delUsuario(auth()->id()) en listados y
 
 Casts:
   Gasto: fecha => date, monto => integer.
-  Ingreso: fecha => date, monto => integer. [NUEVO v4]
+  Ingreso: fecha => date, monto => integer.
   User: password => hashed, activo => boolean, ingreso_mensual => integer,
         consentimiento_datos_at => datetime, pending_email_expires_at => datetime,
         last_login_at => datetime.
@@ -578,10 +711,10 @@ $hidden / $fillable:
   User::$fillable: nombre, cedula, email, password, ingreso_mensual,
     consentimiento_datos_at, foto_perfil.
   Gasto::$fillable: user_id, categoria_id, monto, fecha, descripcion.
-  Ingreso::$fillable: user_id, monto, fecha, descripcion, fuente. [NUEVO v4]
+  Ingreso::$fillable: user_id, monto, fecha, descripcion, fuente.
   Resto de modelos: $guarded = [] + $request->validated() en controladores.
 
-Regla #23 (ACTUALIZADA 2026-10-22 v2):
+Regla #23:
   - Categorías del sistema se desactivan.
   - SOLO se eliminan si no tienen gastos NI gastos fijos (COUNT = 0).
   - Si tienen referencias: bloqueo + mensaje "Está en uso (...)".
@@ -591,13 +724,15 @@ Regla #23 (ACTUALIZADA 2026-10-22 v2):
 Semillas:
   CategoriaSeeder ..... 14 categorías del sistema con activa=true.
   UsuariosSeeder ...... estandar@test.com, familiar@test.com, admin@test.com.
+  DatosDePruebaSeeder . datos de ejemplo para desarrollo.
 Fábricas: UserFactory con familiar(), administrador(), inactivo(), sinIngreso();
-  CategoriaFactory con delSistema().
+  CategoriaFactory con delSistema(); GastoFactory, GastoFijoFactory, MetaFactory,
+  NotificacionFactory, PagoGastoFijoFactory, SimulacionCreditoFactory.
 Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
   => cuota $499.241, total $11.981.784, intereses $1.981.784.
 
 ----------------------------------------------------------------------
-10. SERVICIOS Y CONTRATOS ENTRE MÓDULOS (C1-C23)
+10. SERVICIOS Y CONTRATOS ENTRE MÓDULOS (C1-C26)
 ----------------------------------------------------------------------
   C1  Consulta de gastos por periodo ... Nikol (N1, HECHO).
       Gasto::delPeriodo($anio, $mes). DashboardController lo usa.
@@ -630,7 +765,8 @@ Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
   C13 Transiciones y carga de fuentes ... Juan (transiciones.css/js).
   C14 Comando diario de alertas ......... Juan (J6, HECHO). Idempotente.
   C15 Logo adaptativo y favicon ......... Juan.
-  C16 Correos de marca ................... Juan.
+  C16 Correos de marca ................... Juan. Los 3 correos usan la MISMA
+      plantilla visual (ver §14).
   C17 Iconografía por categoría ......... Juan/Nikol (2026-10-19/20).
       <x-categoria-icono :categoria />. Mapea nombre → SVG; fallback por bloque.
       Colores por --need / --want / --save. Catálogo Categoria::ICONOS.
@@ -652,10 +788,10 @@ Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
       API: CCOnboarding.{start, autoStart, restart, reset, isDone, isMobile}.
   C21 Foto de perfil .................... Juan (2026-10-22 v2, HECHO).
       <x-user-avatar>. Accessor User::avatar_url. Storage::disk('public').
-  C22 Informes 50/30/20 ................. Valeria (V3, HECHO).  [NUEVO v3]
+  C22 Informes 50/30/20 ................. Valeria (V3, HECHO).
       GeneradorInforme::generar (puro) + InformeController::calcularMes
       (orquesta gastos + pagos fijos pagados + gastos hormiga inline).
-  C23 Ingresos Adicionales [NUEVO v4] ... Juan (2026-11-18, HECHO).
+  C23 Ingresos Adicionales .............. Juan (2026-11-18, HECHO).
       App\Services\ServicioIngresos.
       Centraliza el cálculo del INGRESO TOTAL del mes.
       Métodos:
@@ -663,15 +799,34 @@ Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
         - ingresoTotalDelMes($usuario, $fecha): base + extra.
         - desgloseDelMes($usuario, $fecha): retorna array ['base', 'adicionales', 'total'].
       Usado por DashboardController y InformeController.
+  C24 Montos con separador de miles ...... Juan (2026-11-20, HECHO)  [NUEVO v5].
+      Cliente: public/js/money-mask.js (atributo data-money).
+      Servidor: App\Support\Monto::normalizar($valor).
+      Todo campo de dinero pasa por el normalizador antes de validarse (ver §12).
+  C25 Metas sin límite de participantes ... Juan (2026-11-20, HECHO)  [NUEVO v5].
+      ServicioMetas::invitar() NO cuenta cupo; la meta admite N participantes.
+      ServicioMetas::abandonar() deja la meta activa si queda alguien y
+      transfiere el rol de creador.
+      MetaController@show entrega el historial COMPLETO de aportes.
+  C26 Correos con diseño unificado .... Juan (2026-11-20, HECHO)  [NUEVO v5].
+      resources/views/emails/*. Las 3 vistas comparten esqueleto, colores por rol
+      y modo oscuro. Nunca MailMessage::line()/action().
 
-CONTRATO C23 (detalle real)  [NUEVO v4]
-  El ingreso total JAMÁS se lee de `users.ingreso_mensual` directamente en 
+CONTRATO C23 (detalle real)
+  El ingreso total JAMÁS se lee de `users.ingreso_mensual` directamente en
   los controladores. Se usa siempre el servicio.
   Ejemplo:
     $desglose = app(ServicioIngresos::class)->desgloseDelMes($usuario, $hoy);
     $total = $desglose['total'];
     $base = $desglose['base'];
     $adicionales = $desglose['adicionales'];
+
+CONTRATO C24 (detalle real)
+  El servidor NO confía en el navegador: aunque la máscara falle o el JS esté
+  bloqueado, "1.000.000" se convierte en 1000000 antes de validarse.
+  Si el texto no es un entero válido ("12.5x"), se devuelve TAL CUAL para que la
+  regla `integer` de Laravel lo rechace. Nunca se "limpia" una entrada inválida
+  hasta convertirla en un monto válido.
 
 ----------------------------------------------------------------------
 11. REGLAS DE NEGOCIO QUE NO SE PUEDEN ROMPER
@@ -689,12 +844,18 @@ Seguridad y privacidad
   - Re-autenticación (current_password) obligatoria para: eliminar usuario,
     activar/desactivar categoría del sistema, eliminar categoría del sistema.
   - Auditoría obligatoria en cada cambio de admin.
+  - Los datos de una meta son visibles SOLO para sus participantes aceptados.
 Metas
   - Individual: solo creador. Estándar y familiar.
-  - Compartida: solo familiar, máx. 2 participantes.
+  - Compartida: solo familiar la crea. SIN límite de participantes [v5].
   - Invitar a un estándar: permitido + notificación especial.
   - Aceptar: requiere ser familiar.
-  - PRIVACIDAD: detalle muestra total conjunto y aporte PROPIO.
+  - APORTES: los participantes aceptados ven el historial completo (nombre,
+    fecha y monto) [v5]. Los aportes no se editan ni se borran.
+  - El listado de metas muestra solo el TOTAL conjunto, nunca el desglose.
+  - Abandonar: la persona sale, la meta sigue activa si queda alguien y el
+    creador se transfiere; si no queda nadie, la meta se cancela [v5].
+  - Eliminar la cuenta: las metas compartidas activas se cancelan y se avisa.
   - Familiar -> estándar bloqueado con metas compartidas activas.
 Cambio de tipo de cuenta
   - Ajustes > Tipo de cuenta, vía ServicioCuentas::cambiarTipo.
@@ -721,7 +882,7 @@ Gastos fijos y alertas
 Simulador de créditos
   - Tasa mensual vencida, sistema francés, redondeo final (round()).
   - Semáforo: <20% saludable, 20-30% moderado, >30% riesgo.
-Informes 50/30/20 [ACTUALIZADO v4]
+Informes 50/30/20
   - REGLA DE ORO: El ingreso sobre el que se calcula NUNCA es solo `users.ingreso_mensual`.
     Debe ser la suma del ingreso base MÁS los ingresos adicionales del mes.
     Se obtiene SIEMPRE usando `app(ServicioIngresos::class)->desgloseDelMes(...)`.
@@ -730,7 +891,7 @@ Informes 50/30/20 [ACTUALIZADO v4]
   - Gastos hormiga: regla inline (frecuencia >= 5 && porcentaje >= 5).
   - Se debe guardar `ingresos_adicionales` en la tabla `informes` al crear la foto.
   - Exportaciones: CSV y Word.
-Dashboard [ACTUALIZADO v4]
+Dashboard
   - "Disponible del mes" = ingreso total (base + adicionales) − gastos.
   - El ingreso base es editable desde la KPI con un modal (panel.ingreso-base.update).
   - La gráfica de 12 meses usa Chart.js (líneas) con plugin para bandas grises.
@@ -760,7 +921,210 @@ TINTE POR ROL:
   - Estándar → verde; Familiar → morado; Administrador → azul.
   - El tinte NO aplica a "peligro" (rojo), "error", 50/30/20, ni a íconos.
 
-Mensajes EXACTOS conocidos (extraídos del código actual):
+----------------------------------------------------------------------
+12. DINERO: MÁSCARA DE MILES Y NORMALIZACIÓN EN EL SERVIDOR [v5]
+----------------------------------------------------------------------
+REGLA: lo que se MUESTRA lleva puntos cada 3 dígitos ("1.000.000.000"); lo que se
+GUARDA es un entero COP sin separadores. Nunca se cambia el tipo de dato.
+
+12.1 CLIENTE — public/js/money-mask.js
+  · Se carga UNA vez desde resources/views/layouts/base.blade.php:
+      <script src="{{ asset('js/money-mask.js') }}" defer></script>
+  · Contrato: cualquier <input> con el atributo data-money se formatea.
+      <input type="text" inputmode="numeric" name="monto" data-money>
+  · Qué hace:
+      - Al escribir: deja solo dígitos (máx. 15) y los agrupa con puntos cada 3.
+      - Mantiene el cursor en la posición equivalente al moverte entre dígitos.
+      - Al cargar la página: formatea el valor inicial (así un 45000 guardado se
+        ve como 45.000).
+      - Al enviar el formulario (evento 'submit' en fase CAPTURE): quita los
+        separadores y deja solo dígitos, para que el servidor reciba un entero.
+  · Es el ÚNICO formateador de dinero del lado del cliente. NO se pone oninput
+    en las vistas (se eliminaron los de gastos/create, dashboard y ajustes/perfil).
+  · Campos con data-money a día de hoy:
+      · dashboard: ingreso_mensual_input (modal de ingreso base), ing_monto
+        (nuevo ingreso adicional).
+      · gastos/create: monto.
+      · gastos/edit: monto.
+      · gastos-fijos/index: monto (edición inline de cada fijo).
+      · metas/index: monto_objetivo.
+      · metas/show: monto (registro de aporte).
+      · ajustes/perfil: ingreso_mensual.
+  · Campos que NO llevan máscara (y por qué):
+      · tasa mensual, plazo, porcentaje, año, peso de categoría, día de
+        vencimiento: no son dinero.
+      · cédula: es un identificador, no un monto.
+      · simulador de créditos: amountInput ya tiene su propio formateador
+        (public/js/simulador-de-creditos.js) y el cálculo depende de él.
+      · landing: los demos ya formatean con Intl.NumberFormat('es-CO').
+
+12.2 SERVIDOR — app/Support/Monto.php
+  App\Support\Monto::normalizar(mixed $valor): mixed
+    - Si no es string (ya es int), se devuelve tal cual.
+    - Si está vacío, devuelve null.
+    - Acepta: "1000000", "1.000.000", "1,000,000", "1 000 000", "$ 1.000.000",
+      "$1.000.000", con signo negativo ("-1.000").
+    - Devuelve el entero SIN separadores (string de dígitos, listo para
+      validar con la regla integer).
+    - Si el texto NO es un entero válido ("12.5x", "1.2.3", "abc"), devuelve el
+      ORIGINAL para que Laravel lo rechace.
+  Se usa en (NO OLVIDAR AGREGAR CADA CAMPO NUEVO):
+    · GastoController@store / @update
+    · GastoFijoController@store / @update
+    · IngresoController::validar() (store/update)
+    · StoreSimulacionRequest::prepareForValidation()
+    · StoreMetaRequest::prepareForValidation() (monto_objetivo)
+    · StoreAporteMetaRequest::prepareForValidation() (monto)
+    · UpdatePerfilRequest::prepareForValidation() (ingreso_mensual)
+    · UpdateIngresoBaseRequest::prepareForValidation() (ingreso_mensual)
+    · ServicioMetas::crear() normaliza también el monto_objetivo (por si se
+      llama desde otro sitio que no sea el FormRequest).
+  En controladores se aplica con:
+      $request->merge(['monto' => Monto::normalizar($request->input('monto'))]);
+  y en FormRequest con prepareForValidation().
+
+12.3 VISUALIZACIÓN (lectura)
+  · En las vistas se usa number_format($monto, 0, ',', '.'): coma para miles y
+    punto para decimales (estilo Colombian) => 1.000.000.
+  · En los correos de seguridad los detalles se muestran tal cual llegan.
+
+12.4 LÍMITES
+  · Los montos se validan como integer con max (por ejemplo 999999999999).
+  · La máscara NO cambia la validación: solo la forma de escribir.
+
+----------------------------------------------------------------------
+13. METAS COMPARTIDAS [v5 — reglas vigentes]
+----------------------------------------------------------------------
+13.1 TIPOS
+  · Individual (metas.compartida = false): la usa solo su creador. No admite
+    invitaciones. Aportes, avance, finalizar y cancelar funcionan igual.
+  · Compartida (metas.compartida = true): la crea un familiar; admite N
+    participantes (SIN LÍMITE desde v5).
+
+13.2 PARTICIPANTES Y ESTADOS
+  · participaciones_meta.estado_invitacion: pendiente | aceptada | rechazada |
+    abandonada.
+  · El creador entra como 'aceptada' al crear la meta.
+  · Único (meta_id, user_id): quien rechazó o abandonó se REACTIVA en la misma
+    fila al volver a invitarlo.
+  · El estándar puede recibir la invitación (notificación especial
+    'invitacion_meta_requiere_familiar') pero NO puede aceptar hasta cambiar a
+    familiar.
+  · El administrador nunca participa.
+
+13.3 INVITAR (MetaController@invitar → ServicioMetas::invitar)
+  · Solo quien creó la meta (MetaPolicy@invitar) y solo si la meta está activa
+    y es compartida.
+  · Validaciones, en este orden:
+      1. la meta es compartida y está activa;
+      2. el correo existe y la cuenta está activa (si no: "No existe un usuario
+         registrado con ese correo");
+      3. no es el creador ("No puedes invitarte a ti mismo");
+      4. no participa ya ("Esa persona ya participa en la meta");
+      5. no hay LÍMITE de personas [v5].
+  · Usa lockForUpdate() + DB::transaction (hay conteo/estado y escritura).
+
+13.4 APORTES Y VISIBILIDAD [v5]
+  · Un aporte: meta_id, user_id, monto (> 0), fecha (opcional, hoy o anterior).
+  · Se registra con AporteMetaController@store (StoreAporteMetaRequest autoriza
+    con MetaPolicy@aportar: participante aceptado + meta activa).
+  · Los aportes NO se editan ni se borran (AporteMetaPolicy: update/delete
+    siempre false). Son historial.
+  · VISIBILIDAD: los participantes aceptados ven el historial COMPLETO de la
+    meta (fecha, nombre de quien aportó y monto) en /metas/{meta}.
+    Esto reemplaza la regla RQNF-03 del v4 ("cada quien ve solo su aporte").
+  · El listado /metas sigue mostrando solo el total conjunto (y los nombres de
+    los participantes), nunca el desglose de aportes.
+  · En el detalle se muestra además el total aportado por cada persona
+    ($totalesPorPersona) y "Tu aporte total" ($miTotal).
+  · El total conjunto se calcula (nunca se guarda): Meta::totalConjunto() usa
+    withSum('aportes','monto') o suma en SQL.
+
+13.5 ABANDONAR [v5]
+  · Quien abandona queda como 'abandonada' y deja de ver la meta (403).
+  · Si queda al menos un participante ACEPTADO:
+      - la meta SIGUE 'activa';
+      - si quien abandona era el creador, el rol de creador se transfiere al
+        primer participante aceptado (para que la meta siga siendo
+        administrable: puede seguir invitando);
+      - se notifica a los demás ('meta_abandonada').
+  · Si NO queda nadie (o la meta es individual): la meta se 'cancela', las
+    invitaciones pendientes pasan a 'rechazada' y el historial se conserva.
+  · Dato aparte: eliminar la CUENTA (ServicioCuentas::eliminarCuenta) sí cancela
+    las metas compartidas activas del usuario y avisa a los demás.
+
+13.6 FINALIZAR
+  · Solo si el total conjunto alcanzó el monto objetivo
+    ("Aún no se alcanza el monto objetivo de la meta").
+  · La meta queda 'completada' y ya no recibe aportes.
+
+13.7 CONTRATO C6
+  · ServicioMetas::tieneMetasActivas($usuario) y tieneMetasCompartidasActivas()
+    bloquean el paso familiar -> estándar mientras haya metas activas.
+
+----------------------------------------------------------------------
+14. CORREOS [v5 — diseño unificado]
+----------------------------------------------------------------------
+14.1 LAS TRES VISTAS (resources/views/emails/)
+  · confirmar-cambio-correo.blade.php  (canónico, el primero)
+  · restablecer-contrasena.blade.php  (mismo esqueleto)
+  · alerta-seguridad.blade.php        (REDISEÑADO en v5 con el mismo esqueleto)
+
+14.2 ESQUELETO COMÚN (todas)
+  <html lang="es"> + <meta name="color-scheme" content="light dark">.
+  1. Preheader invisible (lo que se ve en la bandeja).
+  2. Tabla centrada, tarjeta .email-card (max-width 600px, radio 20px, borde).
+  3. Barra superior de 6px con el color de marca del rol.
+  4. Logo SVG embebido con $message->embedData(): dos versiones, .logo-claro
+     (visible) y .logo-oscuro (se muestra con prefers-color-scheme: dark).
+  5. Hero SVG embebido 56x56 (sobre + check en confirmar; candado en reset;
+     escudo con check en alerta).
+  6. Título centrado (h1) + párrafo de saludo/mensaje.
+  7. Caja .email-highlight con el dato clave (nuevo correo / correo a
+     restablecer / detalles del evento).
+  8. CTA (botón con el color de marca) + texto de expiración.
+  9. Caja .email-fallback con el enlace en texto plano por si el botón no
+     funciona.
+  10. Divisor .email-divider + nota de seguridad.
+  11. Footer .email-footer: "Este es un correo automático, por favor no
+      respondas." + copyright.
+  12. Nota legal fuera de la tarjeta (texto gris pequeño).
+
+14.3 COLORES POR ROL (PHP al inicio de la vista, no CSS externo)
+  estándar:    marca #059669 · suave #a7f3d0 · oscuro #6eddb2
+  familiar:    marca #4648d4 · suave #c0c1ff · oscuro #c1c2ff
+  administrador: marca #2563eb · suave #bfdbfe · oscuro #93b4ff
+  Las tres vistas calculan lo mismo a partir de $usuario->rol; la de alerta usa
+  $rol (lo pasa AlertaSeguridad, con 'estandar' por defecto).
+
+14.4 CLASES CSS DEL MODO OSCURO (idénticas en las tres)
+  .email-body, .email-card, .email-text-main, .email-text-muted, .email-footer,
+  .email-divider, .email-highlight, .email-fallback, .email-fallback-text,
+  .email-fallback-link, .logo-claro/.logo-oscuro, .hero-claro/.hero-oscuro.
+
+14.5 CONTENIDO DE alerta-seguridad
+  · Eventos: password.changed, email.changed, account.suspended, login.new_ip,
+    login.blocked. (evento desconocido => título genérico "Alerta de
+    seguridad").
+  · Variables de la vista: $evento, $detalles (array), $nombre, $rol.
+  · $detalles se transforma en filas con etiqueta: fecha, ip, user_agent,
+    correo_nuevo, intentos.
+  · CTA "Ir a Cuentas Claras" -> route('login'), con su fallback en texto plano.
+  · Nota final: "¿No reconoces esta actividad? Cambia tu contraseña de
+    inmediato y revisa los accesos recientes desde Ajustes → Perfil."
+
+14.6 REGLAS
+  · NUNCA MailMessage::line() ni ->action(): todo es vista Blade.
+  · NUNCA una tabla HTML para el layout: usar <table> con inline styles
+    (así lo hacen las 3 vistas).
+  · El logo se embebe con embedData(), no es una URL externa.
+  · Si se crea un cuarto correo, COPIAR el esqueleto de
+    confirmar-cambio-correo.blade.php.
+  · Prueba de humo obligatoria: tests/Feature/CorreosTest.php.
+
+----------------------------------------------------------------------
+15. MENSAJES EXACTOS conocidos (extraídos del código actual)
+----------------------------------------------------------------------
   Registro / login:
     · "Registro exitoso"
     · "Usuario o contraseña incorrectos"
@@ -775,7 +1139,7 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
     · "Gasto guardado correctamente."
     · "Gasto actualizado correctamente."
     · "Gasto eliminado correctamente."
-  Ingresos [NUEVO v4]:
+  Ingresos:
     · "Ingreso adicional registrado."
     · "Ingreso adicional actualizado."
     · "Ingreso adicional eliminado."
@@ -795,7 +1159,7 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
   Informes:
     · "El informe mensual se guardó correctamente."
     · "El informe estará disponible cuando termine el mes seleccionado."
-    · "Registra tu ingreso mensual o algún ingreso adicional antes de guardar el informe." [v4]
+    · "Registra tu ingreso mensual o algún ingreso adicional antes de guardar el informe."
     · "Ya existe un informe guardado para este mes."
   Notificaciones:
     · "Todas las notificaciones se marcaron como leídas."
@@ -826,7 +1190,6 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
     · "No existe un usuario registrado con ese correo"
     · "Esa persona no es de tipo familiar y no puede participar en metas"
     · "Esa persona ya participa en la meta"
-    · "La meta ya tiene el máximo de 2 participantes"
     · "No puedes invitarte a ti mismo"
     · "Esta meta es individual y no admite invitados"
     · "Para aceptar esta invitación debes cambiar tu tipo de cuenta a
@@ -835,6 +1198,7 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
     · "La meta no está activa y no recibe más aportes"
     · "El monto debe ser mayor que cero"
     · "Aún no se alcanza el monto objetivo de la meta"
+    · [v5] ELIMINADO: "La meta ya tiene el máximo de 2 participantes"
   Admin:
     · "Rol actualizado"
     · "Cuenta suspendida" · "Cuenta activada" · "Usuario eliminado"
@@ -860,7 +1224,7 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
     · "La página que buscas no existe o fue movida..."
 
 ----------------------------------------------------------------------
-12. CONVENCIONES DE CÓDIGO
+16. CONVENCIONES DE CÓDIGO
 ----------------------------------------------------------------------
   - Nombres de rutas, variables y campos: EXACTAMENTE los de la plantilla.
   - Vistas: indentación de 2 espacios.
@@ -872,14 +1236,20 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
       · 50/30/20: --need, --want, --save.
       · NUNCA var(--primary) directo.
       · NUNCA style="" inline salvo anchos dinámicos (% de barras).
-  - PHP: Laravel Pint.
+  - PHP: Laravel Pint (vendor/bin/pint). Ejecutar ANTES de commitear.
   - Dinero: enteros en pesos. Textos en español. Sin enlaces "#".
   - Responsive: 1440, 768, 390 px.
   - Git: una rama por tarea; commits en español.
   - Migraciones: una migración unida a main NO se edita.
   - Nunca se suben .env, database.sqlite ni APP_KEY.
 
-  [NUEVO v4] Convenciones de Ingresos y Filtros:
+  Convenciones de dinero [v5]:
+  - Todo input de dinero: type="text" inputmode="numeric" + data-money.
+  - Todo input de dinero en el servidor: Monto::normalizar() antes de validar.
+  - Nunca duplicar el formateo en la vista (nada de oninput con regex).
+  - Los montos se guardan como enteros; se muestran con number_format(..., ',', '.').
+
+  Convenciones de Ingresos y Filtros:
   - El ingreso total del mes NUNCA se calcula con `ingreso_mensual` directo.
     Usar `app(ServicioIngresos::class)->desgloseDelMes(...)['total']`.
   - Los filtros de búsqueda se validan en el controlador y se pasan a la
@@ -904,9 +1274,10 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
   - Admin no se elimina a sí mismo desde el panel.
   - En destroy: capturar idBorrado antes del delete.
 
-  Convenciones de correo (2026-10-17):
+  Convenciones de correo (2026-10-17, actualizadas v5):
   - resources/views/emails/*. Nunca MailMessage::line()/action().
   - Logo inline SVG por embedData(). Tinte por rol en PHP.
+  - Las 3 vistas comparten esqueleto, clases y modo oscuro (ver §14).
 
   Convenciones de iconografía (2026-10-20):
   - Usa <x-categoria-icono />, nunca <img> ni emoji.
@@ -932,3 +1303,162 @@ Mensajes EXACTOS conocidos (extraídos del código actual):
   - Usar DB::transaction cuando se modifican varias filas relacionadas.
   - Usar lockForUpdate() cuando hay conteo + decisión.
   - Capturar QueryException en deletes con FK restrict.
+
+  Convenciones de metas [v5]:
+  - La lógica va en ServicioMetas; los controllers solo orquestan.
+  - No reintroducir un límite de participantes ni el mensaje de "cupo lleno".
+  - El detalle de meta carga el historial completo; el listado solo el total.
+  - Abandonar no cancela la meta si queda alguien; el creador se transfiere.
+
+----------------------------------------------------------------------
+17. FLUJOS DE TRABAJO CLAVE (paso a paso)
+----------------------------------------------------------------------
+17.1 CREAR UN GASTO CON LA MÁSCARA
+  1. El usuario escribe 45000 en el input (data-money) => se ve "45.000".
+  2. Submit: el listener de money-mask.js limpia a "45000" (fase capture).
+  3. GastoController@store: Monto::normalizar("45000") => "45000".
+  4. $request->validate(['monto' => ['required','integer','min:1', ...]]).
+  5. Se guarda en la BD como 45000 (entero).
+  6. Al volver a la vista, number_format(45000, 0, ',', '.') => "45.000".
+
+17.2 INVITAR A UNA TERCERA PERSONA A UNA META
+  1. El creador entra a /metas/{meta} => botón "Invitar a alguien" (si es
+     creador, la meta es compartida y está activa).
+  2. POST /metas/{meta}/invitar con el correo.
+  3. InvitarMetaRequest valida el formato; MetaPolicy@invitar autoriza.
+  4. ServicioMetas::invitar (transaction + lock) valida existencia, que no sea
+     el creador, que no participe ya, crea/actualiza la participación en
+     'pendiente' y notifica.
+  5. La persona acepta desde /metas/invitaciones (debe ser familiar).
+
+17.3 VER LOS APORTES DE LOS DEMÁS
+  1. GET /metas/{meta} -> MetaController@show -> Gate::authorize('view').
+  2. $meta->aportes()->with('usuario:id,nombre') trae TODO el historial.
+  3. La vista lista fecha · nombre · monto y el total por persona.
+
+17.4 CAMBIAR EL CORREO
+  1. Ajustes > Perfil (PUT ajustes.perfil.update) con contraseña actual.
+  2. ServicioCuentas::solicitarCambioCorreo genera token SHA-256 (1 hora) y
+     guarda pending_email + pending_email_expires_at.
+  3. Se envía ConfirmarCambioCorreo al CORREO NUEVO.
+  4. GET /ajustes/confirmar-correo/{token} -> confirmarCambioCorreo: valida
+     hash, expiración y que el correo no esté ocupado; aplica el cambio, cierra
+     la sesión y manda AlertaSeguridad('email.changed') al correo VIEJO.
+
+17.5 SUSPENDER A UN USUARIO (admin)
+  1. PUT /admin/usuarios/{usuario}/estado -> UsuarioController@cambiarEstado.
+  2. ServicioCuentas::suspender/reactivar + Auditoria::registrar.
+  3. AlertaSeguridad('account.suspended') al usuario.
+  4. El middleware 'cuenta.activa' expulsa a la cuenta suspendida.
+
+----------------------------------------------------------------------
+18. COMANDOS PROGRAMADOS Y CRON
+----------------------------------------------------------------------
+  Definidos en routes/console.php (Schedule):
+    · alertas:gastos-fijos           -> dailyAt('07:00')
+    · informes:guardar-mensuales     -> monthlyOn(1, '00:05')
+    · informes:notificar-disponibles -> monthlyOn(1, '07:05')
+  Comandos en app/Console/Commands/:
+    · GenerarAlertasGastosFijos.php  (idempotente; acepta --fecha)
+    · GuardarInformesMensuales.php
+    · NotificarInformesMensualesDisponibles.php
+  El cron del servidor debe ejecutar `php artisan schedule:run` cada minuto.
+  En desarrollo: `php artisan schedule:work`.
+
+----------------------------------------------------------------------
+19. PRUEBAS
+----------------------------------------------------------------------
+  Comando: php artisan test            (o php artisan test --compact)
+  Estado actual (2026-11-20): 247 pruebas, 951 assertions, TODAS pasan.
+  Filtros útiles:
+    php artisan test --filter=MetasTest
+    php artisan test --filter=CorreosTest
+    php artisan test --filter=AjustesTest
+
+  tests/Feature/
+    AislamientoTest.php          (dos usuarios, no hay fuga de datos)
+    AjustesTest.php              (perfil, tipo de cuenta, cambio de correo)
+    AlertasTest.php              (gastos fijos: alertas y vencimientos)
+    AuthTest.php                 (registro, login, logout, reset)
+    BaseDeDatosTest.php          (migraciones y esquema)
+    CorreosTest.php [v5]         (render real de los 3 correos x 3 roles)
+    DashboardTest.php
+    EliminarCuentaTest.php
+    ExampleTest.php
+    GastoFijoControllerTest.php
+    InformesTest.php
+    MetasTest.php                (37 pruebas: crear, invitar, aceptar, aportes,
+                                 visibilidad, finalizar, abandonar, permisos)
+    NotificacionesTest.php
+    NotificarInformesMensualesDisponiblesTest.php
+    PermisosTest.php
+  tests/Feature/Admin/
+    AuditoriaTest.php
+    CategoriasSistemaTest.php
+    EstadisticasTest.php
+    PanelTest.php
+    UsuariosTest.php
+  tests/Unit/
+    CalculadoraCreditoTest.php
+    ExampleTest.php
+    GeneradorInformeTest.php
+    ServicioGastosFijosTest.php
+
+  Antes de entregar: php artisan test + vendor/bin/pint --dirty.
+
+----------------------------------------------------------------------
+20. DESPLIEGUE
+----------------------------------------------------------------------
+  Script: docs/juan/deploy.sh (bash, set -euo pipefail). Pasos:
+    1. Modo mantenimiento (php artisan down).
+    2. composer audit --no-dev --locked (si falla, NO se despliega).
+    3. composer install --no-dev --optimize-autoloader.
+    4. php artisan migrate --force.
+    5. Re-cache: config, route, view, event.
+    6. Permisos: chown www-data sobre storage y bootstrap/cache.
+    7. php artisan queue:restart.
+    8. php artisan up.
+  Requisitos en el servidor: PHP 8.3+, .env de producción, storage:link o
+  S3/R2, cron con `php artisan schedule:run`, y un worker de colas
+  (`php artisan queue:work`) para AlertaSeguridad (ShouldQueue).
+
+----------------------------------------------------------------------
+21. PENDIENTES / BACKLOG
+----------------------------------------------------------------------
+  J9.2:
+    [ ] 2FA (TOTP) para usuarios y admin (users.two_factor_secret,
+        two_factor_confirmed_at).
+    [ ] Script backup-cuentas-claras.sh.
+  Producto:
+    [ ] N5 (Nikol): landing final y páginas legales (LEGAL_* en .env).
+    [ ] Decidir si las metas compartidas permiten invitar a no familiares con
+        más restricciones (hoy: se puede invitar, pero para aceptar hay que ser
+        familiar).
+    [ ] Métricas de uso (hoy las estadísticas del admin son solo agregados).
+  Deuda técnica conocida:
+    · ServicioGastosHormiga existe pero NO se usa: la regla vigente está inline
+      en InformeController::calcularMes() (frecuencia >= 5 && porcentaje >= 5).
+      La del servicio (monto <= 20000 && frecuencia >= 3) es código muerto.
+    · Los comentarios de los archivos de routes/modulos/ tienen caracteres
+      mojibake ("�?") heredados de una codificación antigua: no son un error
+      funcional.
+    · La vista app/ingresos/index.blade.php no tiene formulario de edición
+      (solo eliminación); la ruta ingresos.update existe y espera un formulario.
+
+----------------------------------------------------------------------
+22. GLOSARIO
+----------------------------------------------------------------------
+  Estandar ............. cuenta sin familia; gastos, metas individuales.
+  Familiar ............. cuenta con familia; metas compartidas sin límite.
+  Administrador ........ gestión de usuarios y catálogo del sistema; sin datos
+                        financieros.
+  Meta ................. objetivo de ahorro (individual o compartida).
+  Aporte ............... aporte de una persona a una meta; historial inmutable.
+  Bloque ............... necesidades | discrecionales | ahorro (50/30/20).
+  Periodo .............. (anio, mes) de los informes.
+  C6/C7/C23 ............ contratos entre módulos (ver §10).
+  RQNF-03 .............. regla vieja de privacidad de aportes; desde v5 la
+                        reemplaza "los participantes ven el historial completo".
+=====================================================================
+FIN DEL DOCUMENTO — v5 (2026-11-20)
+=====================================================================

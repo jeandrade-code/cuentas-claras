@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 /*
  * J5: una meta puede ser INDIVIDUAL (solo la persona que la crea) o COMPARTIDA (con otra persona).
- * metas.compartida = true -> se puede invitar a una persona (máx. 2 participantes).
+ * metas.compartida = true -> se puede invitar a varias personas (sin límite de participantes).
  * metas.compartida = false -> meta individual: no admite invitaciones.
  * Las metas que ya existían quedan como compartidas (default true), que era lo único que había.
  * Migración NUEVA: las migraciones ya unidas a main no se editan.

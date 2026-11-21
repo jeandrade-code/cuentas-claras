@@ -38,7 +38,7 @@
  *   metas: creador_id, nombre, monto_objetivo, fecha_limite (nullable), estado (activa|completada|
  *     cancelada), timestamps · NO guarda monto_actual: el avance se calcula con Meta::totalConjunto()
  *   participaciones_meta: meta_id, user_id, estado_invitacion (pendiente|aceptada|rechazada|abandonada),
- *     fecha_union (nullable), timestamps · ÚNICO (meta_id, user_id) · máximo 2 participantes por meta
+ *     fecha_union (nullable), timestamps · ÚNICO (meta_id, user_id) · sin límite de participantes por meta
  *     (se valida en la aplicación)
  *   aportes_meta: meta_id, user_id, monto, fecha, timestamps · índice (meta_id, user_id)
  *     PRIVACIDAD (RQNF-03): nunca enviar a una vista los aportes del otro participante.

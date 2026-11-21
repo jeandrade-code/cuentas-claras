@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -23,8 +24,7 @@ class AlertaSeguridad extends Notification implements ShouldQueue
     public function __construct(
         public string $evento,
         public array $detalles = [],
-    ) {
-    }
+    ) {}
 
     public function via(object $notifiable): array
     {
@@ -34,24 +34,29 @@ class AlertaSeguridad extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $asuntos = [
-            'password.changed'  => 'Tu contraseña fue cambiada — Cuentas Claras',
-            'email.changed'     => 'Tu correo de Cuentas Claras cambió',
+            'password.changed' => 'Tu contraseña fue cambiada — Cuentas Claras',
+            'email.changed' => 'Tu correo de Cuentas Claras cambió',
             'account.suspended' => 'Tu cuenta fue suspendida — Cuentas Claras',
-            'login.new_ip'      => 'Nuevo inicio de sesión en Cuentas Claras',
-            'login.blocked'     => 'Intentos de inicio de sesión bloqueados — Cuentas Claras',
+            'login.new_ip' => 'Nuevo inicio de sesión en Cuentas Claras',
+            'login.blocked' => 'Intentos de inicio de sesión bloqueados — Cuentas Claras',
         ];
 
         // El notifiable puede ser un User o un AnonymousNotifiable (por mail).
-        $nombre = $notifiable instanceof \App\Models\User
+        $nombre = $notifiable instanceof User
             ? $notifiable->nombre
             : ($this->detalles['nombre'] ?? null);
+
+        $rol = $notifiable instanceof User
+            ? $notifiable->rol
+            : ($this->detalles['rol'] ?? 'estandar');
 
         return (new MailMessage)
             ->subject($asuntos[$this->evento] ?? 'Alerta de seguridad — Cuentas Claras')
             ->view('emails.alerta-seguridad', [
-                'evento'   => $this->evento,
+                'evento' => $this->evento,
                 'detalles' => $this->detalles,
-                'nombre'   => $nombre,
+                'nombre' => $nombre,
+                'rol' => $rol,
             ]);
     }
 }

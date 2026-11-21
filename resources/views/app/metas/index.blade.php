@@ -20,7 +20,7 @@
   $esFamiliar   = auth()->user()->rol === 'familiar';
   $tituloPagina = $esFamiliar ? 'Metas compartidas' : 'Metas';
   $subtitulo    = $esFamiliar
-      ? 'Ahorra junto a otra persona hacia un objetivo común'
+      ? 'Ahorra junto a otras personas hacia un objetivo común'
       : 'Ahorra hacia tus objetivos personales';
 @endphp
 
@@ -37,7 +37,7 @@
         @if(! $esFamiliar)
           <section class="card p-space-md" role="note">
             <p class="font-body-md text-body-md text-on-surface-variant">
-              Puedes tener metas individuales. Para <strong>compartir</strong> una meta con otra persona,
+              Puedes tener metas individuales. Para <strong>compartir</strong> una meta con otras personas,
               <a href="{{ route('ajustes.tipo-cuenta') }}" class="text-primary">cambia tu tipo de cuenta a familiar</a>.
             </p>
           </section>
@@ -66,7 +66,7 @@
           </div>
           <div class="metas-campo">
             <label for="monto_objetivo" class="font-label-md text-label-md text-on-surface">Monto objetivo (COP)</label>
-            <input id="monto_objetivo" name="monto_objetivo" type="text" inputmode="numeric" class="input" value="{{ old('monto_objetivo') }}" required>
+            <input id="monto_objetivo" name="monto_objetivo" type="text" inputmode="numeric" class="input" value="{{ old('monto_objetivo') }}" data-money autocomplete="off" required>
             @error('monto_objetivo')<p class="metas-error">{{ $message }}</p>@enderror
           </div>
           <div class="metas-campo">
@@ -79,13 +79,13 @@
               <label class="metas-casilla" for="compartida">
                 <input id="compartida" name="compartida" type="checkbox" value="1" @checked(old('compartida'))>
                 <span>
-                  <strong class="font-label-md text-label-md text-on-surface">Compartir esta meta con otra persona</strong>
-                  <small class="font-body-sm text-body-sm text-on-surface-variant">Si no la compartes, será una meta solo tuya.</small>
+                  <strong class="font-label-md text-label-md text-on-surface">Compartir esta meta con varias personas</strong>
+                  <small class="font-body-sm text-body-sm text-on-surface-variant">Después de crearla podrás invitar a más personas. Si no la compartes, será una meta solo tuya.</small>
                 </span>
               </label>
             </div>
             <div class="metas-campo metas-campo--correo">
-              <label for="correo" class="font-label-md text-label-md text-on-surface">Correo de la persona a invitar</label>
+              <label for="correo" class="font-label-md text-label-md text-on-surface">Correo de la primera persona a invitar</label>
               <input id="correo" name="correo" type="email" class="input" value="{{ old('correo') }}">
               @error('correo')<p class="metas-error">{{ $message }}</p>@enderror
             </div>

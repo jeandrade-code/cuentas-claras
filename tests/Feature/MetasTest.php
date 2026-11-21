@@ -8,7 +8,9 @@ use App\Models\Notificacion;
 use App\Models\ParticipacionMeta;
 use App\Models\User;
 use App\Services\ServicioMetas;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -22,7 +24,7 @@ class MetasTest extends TestCase
     /** Meta activa con dos participantes ACEPTADOS: [$meta, $ana (creadora), $beto]. */
     private function metaDeDos(int $objetivo = 1000000): array
     {
-        $ana  = User::factory()->familiar()->create(['nombre' => 'Ana']);
+        $ana = User::factory()->familiar()->create(['nombre' => 'Ana']);
         $beto = User::factory()->familiar()->create(['nombre' => 'Beto']);
         $meta = Meta::factory()->create(['creador_id' => $ana->id, 'monto_objetivo' => $objetivo, 'compartida' => true]);
 
@@ -65,10 +67,10 @@ class MetasTest extends TestCase
 
     public function test_crear_meta_valida_deja_creadora_aceptada_e_invita(): void
     {
-        $ana  = User::factory()->familiar()->create();
+        $ana = User::factory()->familiar()->create();
         $beto = User::factory()->familiar()->create(['email' => 'beto@test.com']);
 
-        $respuesta = $this->actingAs($ana)->post('/metas', ['compartida' => '1', 
+        $respuesta = $this->actingAs($ana)->post('/metas', ['compartida' => '1',
             'nombre' => 'Viaje', 'monto_objetivo' => '$ 4.000.000', 'fecha_limite' => now()->addMonth()->toDateString(),
             'correo' => 'BETO@test.com',
         ]);
@@ -125,39 +127,42 @@ class MetasTest extends TestCase
 
     // ------------------------------------------------------------ invitar
 
-    public function test_invitar_valida_existencia_duplicado_yo_mismo_y_cupo(): void
+    public function test_invitar_valida_existencia_duplicado_y_yo_mismo_y_permite_varias_personas(): void
     {
         [$meta, $ana, $beto] = $this->metaDeDos();
-        $estandar = User::factory()->create(['email' => 'est@test.com']);
-        $tercero  = User::factory()->familiar()->create(['email' => 'tercero@test.com']);
+        User::factory()->create(['email' => 'est@test.com']);
+        User::factory()->familiar()->create(['email' => 'tercero@test.com']);
+        User::factory()->familiar()->create(['email' => 'cuarto@test.com']);
         $this->actingAs($ana);
 
         $this->post("/metas/{$meta->id}/invitar", ['correo' => 'noexiste@test.com'])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_NO_EXISTE]);
         $this->post("/metas/{$meta->id}/invitar", ['correo' => $beto->email])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_YA_PARTICIPA]);
         $this->post("/metas/{$meta->id}/invitar", ['correo' => $ana->email])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_YO_MISMO]);
-        // La meta ya tiene 2 aceptados: un tercero no cabe (ni familiar ni estándar).
-        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'tercero@test.com'])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_LLENA]);
-        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'est@test.com'])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_LLENA]);
 
-        $this->assertSame(2, $meta->participaciones()->count());
+        // Sin límite de participantes: caben un tercero y un cuarto.
+        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'tercero@test.com'])->assertSessionHasNoErrors();
+        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'cuarto@test.com'])->assertSessionHasNoErrors();
+
+        $this->assertSame(4, $meta->participaciones()->count());
+        $this->assertSame(2, $meta->participaciones()->where('estado_invitacion', 'pendiente')->count());
     }
 
-    public function test_el_cupo_se_reserva_con_la_invitacion_pendiente_y_se_libera_al_rechazar(): void
+    public function test_las_invitaciones_pendientes_no_bloquean_nuevas_invitaciones(): void
     {
-        $ana  = User::factory()->familiar()->create();
+        $ana = User::factory()->familiar()->create();
         $beto = User::factory()->familiar()->create(['email' => 'beto@test.com']);
         $caro = User::factory()->familiar()->create(['email' => 'caro@test.com']);
 
         $this->actingAs($ana)->post('/metas', ['compartida' => '1', 'nombre' => 'X', 'monto_objetivo' => '1000', 'correo' => 'beto@test.com']);
         $meta = Meta::firstOrFail();
 
-        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'caro@test.com'])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_LLENA]);
+        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'caro@test.com'])->assertSessionHasNoErrors();
 
+        // Beto rechaza: se le puede volver a invitar sin afectar a Caro.
         $this->actingAs($beto)->post('/metas/invitaciones/'.$meta->participaciones()->where('user_id', $beto->id)->value('id').'/rechazar');
+        $this->actingAs($ana)->post("/metas/{$meta->id}/invitar", ['correo' => 'beto@test.com'])->assertSessionHasNoErrors();
 
-        // Cupo liberado: Caro entra. Beto (rechazó antes) ya no cabe porque el cupo volvió a llenarse.
-        $this->actingAs($ana)->post("/metas/{$meta->id}/invitar", ['correo' => 'caro@test.com'])->assertSessionHasNoErrors();
-        $this->post("/metas/{$meta->id}/invitar", ['correo' => 'beto@test.com'])->assertSessionHasErrors(['correo' => ServicioMetas::MSG_LLENA]);
+        $this->assertSame(3, $meta->participaciones()->whereIn('estado_invitacion', ['pendiente', 'aceptada'])->count());
     }
 
     public function test_solo_la_creadora_invita(): void
@@ -172,7 +177,7 @@ class MetasTest extends TestCase
 
     private function invitacionPendiente(): array
     {
-        $ana  = User::factory()->familiar()->create(['nombre' => 'Ana']);
+        $ana = User::factory()->familiar()->create(['nombre' => 'Ana']);
         $beto = User::factory()->familiar()->create(['nombre' => 'Beto', 'email' => 'beto@test.com']);
         $this->actingAs($ana)->post('/metas', ['compartida' => '1', 'nombre' => 'Casa', 'monto_objetivo' => '1000000', 'correo' => 'beto@test.com']);
         $meta = Meta::firstOrFail();
@@ -275,25 +280,25 @@ class MetasTest extends TestCase
         $this->assertSame(100, $meta->porcentaje());
     }
 
-    // ------------------------------------------------------------ PRIVACIDAD (RQNF-03)
+    // ------------------------------------------------------------ VISIBILIDAD DE APORTES
 
-    public function test_cada_uno_ve_su_aporte_y_el_total_pero_nunca_el_del_otro(): void
+    public function test_todos_los_participantes_ven_el_historial_completo_de_aportes(): void
     {
         [$meta, $ana, $beto] = $this->metaDeDos(20000000);
         $this->aporte($meta, $ana, 100000);
-        $this->aporte($meta, $beto, 7654321);          // cifra distintiva: no debe aparecer en la vista de Ana
+        $this->aporte($meta, $beto, 7654321);
 
         $respuesta = $this->actingAs($ana)->get("/metas/{$meta->id}")->assertOk();
 
-        $respuesta->assertSee('7.754.321');            // total conjunto SÍ
-        $respuesta->assertSee('100.000');              // su propio aporte SÍ
-        $respuesta->assertDontSee('7.654.321');        // el de Beto NO (formateado)
-        $respuesta->assertDontSee('7654321');          // ni "escondido" en el HTML
-        $this->assertTrue($respuesta->viewData('aportes')->every(fn ($a) => $a->user_id === $ana->id));
-        $this->assertCount(1, $respuesta->viewData('aportes'));
+        $respuesta->assertSee('7.754.321')              // total conjunto
+            ->assertSee('100.000')                      // su propio aporte
+            ->assertSee('7.654.321')                    // el de Beto (ahora visible)
+            ->assertSee('Beto');                        // con el nombre de quien aportó
+        $this->assertCount(2, $respuesta->viewData('aportes'));
 
-        // Y a la inversa.
-        $this->actingAs($beto)->get("/metas/{$meta->id}")->assertOk()->assertSee('7.654.321')->assertDontSee('100.000');
+        // Y a la inversa: Beto también ve el aporte de Ana.
+        $this->actingAs($beto)->get("/metas/{$meta->id}")->assertOk()
+            ->assertSee('7.654.321')->assertSee('100.000')->assertSee('Ana');
     }
 
     public function test_el_listado_muestra_nombres_y_total_pero_ningun_aporte_individual(): void
@@ -309,13 +314,15 @@ class MetasTest extends TestCase
         $this->get('/metas')->assertSee('7.765.432')->assertDontSee('7.654.321')->assertDontSee('111.111');
     }
 
-    public function test_las_politicas_de_aporte_son_solo_del_dueno(): void
+    public function test_las_politicas_de_aporte_son_para_los_participantes_y_no_se_editan(): void
     {
         [$meta, $ana, $beto] = $this->metaDeDos();
         $aporteDeBeto = $this->aporte($meta, $beto, 5000);
+        $ajeno = User::factory()->familiar()->create();
 
         $this->assertTrue($beto->can('view', $aporteDeBeto));
-        $this->assertFalse($ana->can('view', $aporteDeBeto));          // aunque comparta la meta
+        $this->assertTrue($ana->can('view', $aporteDeBeto));           // comparte la meta
+        $this->assertFalse($ajeno->can('view', $aporteDeBeto));
         $this->assertFalse($beto->can('update', $aporteDeBeto));
         $this->assertFalse($beto->can('delete', $aporteDeBeto));
     }
@@ -327,7 +334,7 @@ class MetasTest extends TestCase
         AporteMeta::create(['meta_id' => $meta->id, 'user_id' => $ana->id, 'monto' => 300, 'fecha' => '2026-10-05']);
         AporteMeta::create(['meta_id' => $meta->id, 'user_id' => $beto->id, 'monto' => 999, 'fecha' => '2026-10-06']);
 
-        $octubre = $meta->aportesDelUsuario($ana->id, \Carbon\Carbon::parse('2026-10-01'), \Carbon\Carbon::parse('2026-10-31'))->sum('monto');
+        $octubre = $meta->aportesDelUsuario($ana->id, Carbon::parse('2026-10-01'), Carbon::parse('2026-10-31'))->sum('monto');
         $this->assertSame(300, (int) $octubre);
     }
 
@@ -368,7 +375,7 @@ class MetasTest extends TestCase
         $this->post("/metas/{$meta->id}/aportes", ['monto' => '1'])->assertForbidden();
     }
 
-    public function test_abandonar_cancela_la_meta_conserva_aportes_y_notifica(): void
+    public function test_abandonar_conserva_la_meta_activa_mientras_quede_alguien(): void
     {
         [$meta, $ana, $beto] = $this->metaDeDos();
         $this->aporte($meta, $ana, 5000);
@@ -376,14 +383,27 @@ class MetasTest extends TestCase
         $this->actingAs($beto)->post("/metas/{$meta->id}/abandonar")
             ->assertRedirect(route('metas.index'))->assertSessionHas('exito', 'Meta abandonada');
 
-        $this->assertSame('cancelada', $meta->fresh()->estado);
+        $this->assertSame('activa', $meta->fresh()->estado);
         $this->assertSame('abandonada', $meta->participaciones()->where('user_id', $beto->id)->value('estado_invitacion'));
         $this->assertSame(1, AporteMeta::count());                              // historial intacto
         $this->assertDatabaseHas('notificaciones', ['user_id' => $ana->id, 'tipo' => 'meta_abandonada']);
         $this->actingAs($beto)->get("/metas/{$meta->id}")->assertForbidden();   // quien abandonó ya no la ve
-        $this->actingAs($ana)->get("/metas/{$meta->id}")->assertOk();           // la otra persona sí (solo lectura)
+        $this->actingAs($ana)->get("/metas/{$meta->id}")->assertOk();           // la otra persona sigue participando
     }
 
+    public function test_si_abandona_el_creador_se_transfiere_y_si_se_va_el_ultimo_se_cancela(): void
+    {
+        [$meta, $ana, $beto] = $this->metaDeDos();
+
+        $this->actingAs($ana)->post("/metas/{$meta->id}/abandonar")->assertSessionHas('exito', 'Meta abandonada');
+
+        $this->assertSame('activa', $meta->fresh()->estado);
+        $this->assertSame($beto->id, (int) $meta->fresh()->creador_id);
+        $this->assertTrue($beto->can('invitar', $meta->fresh()));
+
+        $this->actingAs($beto)->post("/metas/{$meta->id}/abandonar")->assertSessionHas('exito', 'Meta abandonada');
+        $this->assertSame('cancelada', $meta->fresh()->estado);
+    }
 
     // ------------------------------------------------------------ metas individuales
 
@@ -435,7 +455,7 @@ class MetasTest extends TestCase
         $this->assertSame(1, $meta->participaciones()->count());
 
         // Tampoco por la vía del servicio.
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         app(ServicioMetas::class)->invitar($meta, 'beto@test.com');
     }
 
@@ -513,7 +533,7 @@ class MetasTest extends TestCase
         $this->assertFalse($servicio->tieneMetasActivas($ana));
     }
 
-        public function test_invitar_a_un_estandar_crea_invitacion_y_notificacion_especial(): void
+    public function test_invitar_a_un_estandar_crea_invitacion_y_notificacion_especial(): void
     {
         $ana = User::factory()->familiar()->create();
         $est = User::factory()->create(['email' => 'est@test.com']);

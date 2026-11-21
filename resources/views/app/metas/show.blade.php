@@ -1,13 +1,14 @@
 {{--
   ==============================================================================
   ARCHIVO : resources/views/app/metas/show.blade.php        (J5 HECHO)
-  QUÉ ES  : "Detalle de meta": avance CONJUNTO y el historial de MIS aportes.
+  QUÉ ES  : "Detalle de meta": avance CONJUNTO y el historial de aportes de la meta.
   RUTA    : GET /metas/{meta} (metas.show) · POST aportes / finalizar / abandonar / invitar
             Controlador: MetaController@show
-  DATOS   : $meta (individual o compartida) · $avance (total, porcentaje, falta) · $aportes (SOLO los míos) · $miTotal ·
+  DATOS   : $meta (individual o compartida) · $avance (total, porcentaje, falta) · $aportes (todos los de la meta,
+            con el nombre de quien aportó) · $miTotal · $totalesPorPersona ·
             $participantes (solo nombres) · $puedeAportar/$puedeInvitar/$puedeFinalizar/$puedeAbandonar
-  PRIVACIDAD (RQNF-03): el aporte del otro participante NO llega a esta vista (ni oculto): el
-            controlador solo consulta los aportes del usuario actual y suma el total en SQL.
+  APORTES : los participantes aceptados ven el historial completo (quién aportó y cuánto). En una meta
+            individual el historial solo tiene los aportes de su dueño.
   MENSAJES: "Aporte registrado" · "Meta finalizada" · "Meta abandonada" · "Invitación enviada"
   CSS     : public/css/detalle-meta.css
   ==============================================================================
@@ -25,7 +26,7 @@
         <a href="{{ route('metas.index') }}" class="font-label-md text-label-md text-primary">← Metas compartidas</a>
         <h1 class="font-headline-xl text-headline-xl text-on-surface mt-2">{{ $meta->nombre }}</h1>
         <p class="font-body-md text-body-md text-on-surface-variant mt-1">
-          @if($meta->esCompartida()) Avance conjunto (sin ver el aporte del otro participante) @else Meta individual @endif
+          @if($meta->esCompartida()) Avance conjunto de todos los participantes @else Meta individual @endif
           · <span class="detalle-estado detalle-estado--{{ $meta->estado }}">{{ ucfirst($meta->estado) }}</span>
         </p>
       </header>
@@ -48,10 +49,9 @@
         @if($meta->esCompartida())
           <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-md">
             Participantes:
-            {{ $participantes->map(fn ($p) => $p->usuario->nombre.($p->estado_invitacion === 'pendiente' ? ' (invitación pendiente)' : ''))->join(', ') }}
+            {{ $participantes->map(fn ($p) => $p->usuario->nombre.($p->estado_invitacion === 'pendiente' ? ' (invitación pendiente)' : ' ($'.number_format($totalesPorPersona[$p->user_id] ?? 0, 0, ',', '.').')'))->join(', ') }}
           </p>
-        @endif
-      </section>
+        @endif      </section>
 
       @if($puedeAportar)
         <section class="card p-space-lg">
@@ -60,7 +60,7 @@
             @csrf
             <div class="detalle-campo">
               <label for="monto" class="font-label-md text-label-md text-on-surface">Monto (COP)</label>
-              <input id="monto" name="monto" type="text" inputmode="numeric" class="input" value="{{ old('monto') }}" required>
+              <input id="monto" name="monto" type="text" inputmode="numeric" class="input" value="{{ old('monto') }}" data-money autocomplete="off" required>
               @error('monto')<p class="detalle-error-campo">{{ $message }}</p>@enderror
             </div>
             <div class="detalle-campo">
@@ -74,14 +74,17 @@
       @endif
 
       <section class="card p-space-lg" data-dinamico="aportes">
-        <h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">Tu historial de aportes</h2>
+        <h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">Historial de aportes</h2>
         @forelse($aportes as $aporte)
           <div class="detalle-aporte">
-            <span>{{ $aporte->fecha->format('d/m/Y') }}</span>
+            <span>
+              {{ $aporte->fecha->format('d/m/Y') }}
+              @if($meta->esCompartida()) · {{ $aporte->usuario->nombre }} @endif
+            </span>
             <strong>${{ number_format($aporte->monto, 0, ',', '.') }}</strong>
           </div>
         @empty
-          <p class="font-body-md text-body-md text-on-surface-variant">Aún no registras aportes</p>
+          <p class="font-body-md text-body-md text-on-surface-variant">Aún no hay aportes registrados</p>
         @endforelse
       </section>
 
@@ -110,7 +113,7 @@
           @endif
           @if($puedeAbandonar)
             <form method="POST" action="{{ route('metas.abandonar', $meta) }}"
-                  onsubmit="return confirm('{{ $meta->esCompartida() ? '¿Seguro que quieres abandonar la meta? Se cancelará para las dos personas y se conservará el historial.' : '¿Seguro que quieres cancelar la meta? Se conservará el historial de tus aportes.' }}')">
+                  onsubmit="return confirm('{{ $meta->esCompartida() ? '¿Seguro que quieres abandonar la meta? Dejarás de participar y se conservará el historial. Si quedan otras personas, la meta seguirá activa.' : '¿Seguro que quieres cancelar la meta? Se conservará el historial de tus aportes.' }}')">
               @csrf
               <button type="submit" class="btn btn-danger">{{ $meta->esCompartida() ? 'Abandonar meta' : 'Cancelar meta' }}</button>
             </form>

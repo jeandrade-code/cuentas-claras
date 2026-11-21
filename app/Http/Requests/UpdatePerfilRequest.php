@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Monto;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -21,16 +22,7 @@ class UpdatePerfilRequest extends FormRequest
 
         $ingreso = $this->input('ingreso_mensual');
 
-        if ($ingreso === null || trim((string) $ingreso) === '') {
-            $this->merge(['ingreso_mensual' => null]);
-        } elseif (
-            is_string($ingreso)
-            && preg_match('/^(?:\d+|\d{1,3}(?:[.\s]\d{3})+)$/', trim($ingreso))
-        ) {
-            $this->merge([
-                'ingreso_mensual' => str_replace(['.', ' '], '', trim($ingreso)),
-            ]);
-        }
+        $this->merge(['ingreso_mensual' => Monto::normalizar($ingreso)]);
     }
 
     public function authorize(): bool
@@ -65,9 +57,10 @@ class UpdatePerfilRequest extends FormRequest
             'contrasena_actual' => [
                 'nullable',
                 Rule::requiredIf(function () use ($usuario) {
-                    $cambiaPassword = !empty($this->input('nueva_contrasena'));
+                    $cambiaPassword = ! empty($this->input('nueva_contrasena'));
                     $cambiaEmail = strtolower(trim((string) $this->input('email')))
                         !== $usuario->email;
+
                     return $cambiaPassword || $cambiaEmail;
                 }),
                 'current_password',
@@ -115,7 +108,7 @@ class UpdatePerfilRequest extends FormRequest
 
             'foto_perfil.image' => 'La foto debe ser una imagen válida.',
             'foto_perfil.mimes' => 'La foto debe ser JPG, PNG o WebP.',
-            'foto_perfil.max'   => 'La foto no puede superar los 2 MB.',
+            'foto_perfil.max' => 'La foto no puede superar los 2 MB.',
         ];
     }
 }

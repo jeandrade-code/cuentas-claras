@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Monto;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -13,23 +14,15 @@ class UpdateIngresoBaseRequest extends FormRequest
     public function authorize(): bool
     {
         $u = $this->user();
+
         return $u !== null && $u->rol !== 'administrador';
     }
 
     protected function prepareForValidation(): void
     {
-        $ingreso = $this->input('ingreso_mensual');
-
-        if ($ingreso === null || trim((string) $ingreso) === '') {
-            $this->merge(['ingreso_mensual' => null]);
-        } elseif (
-            is_string($ingreso)
-            && preg_match('/^(?:\d+|\d{1,3}(?:[.\s]\d{3})+)$/', trim($ingreso))
-        ) {
-            $this->merge([
-                'ingreso_mensual' => str_replace(['.', ' '], '', trim($ingreso)),
-            ]);
-        }
+        $this->merge([
+            'ingreso_mensual' => Monto::normalizar($this->input('ingreso_mensual')),
+        ]);
     }
 
     public function rules(): array
@@ -43,7 +36,7 @@ class UpdateIngresoBaseRequest extends FormRequest
     {
         return [
             'ingreso_mensual.integer' => 'El ingreso mensual debe ser un número entero.',
-            'ingreso_mensual.min'     => 'El ingreso mensual no puede ser negativo.',
+            'ingreso_mensual.min' => 'El ingreso mensual no puede ser negativo.',
         ];
     }
 }

@@ -169,6 +169,7 @@
 <script src="{{ asset('js/transiciones.js') }}" defer></script>
 <script src="{{ asset('js/theme.js') }}" defer></script>
 <script src="{{ asset('js/shell.js') }}" defer></script>
+<script src="{{ asset('js/money-mask.js') }}" defer></script>
 
 {{-- JavaScript de la aplicación y gráficas Chart.js --}}
 @vite('resources/js/app.js')

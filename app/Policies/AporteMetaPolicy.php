@@ -4,18 +4,28 @@ namespace App\Policies;
 
 use App\Models\AporteMeta;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 
 /**
- * Un aporte lo ve SOLO quien lo hizo (RQNF-03). Nadie lo edita ni lo borra: es historial.
+ * Reglas de los aportes de una meta.
+ *   - view: cualquier participante ACEPTADO de la meta puede ver el historial completo
+ *     (quién aportó y cuánto). El administrador nunca (before de PoliticaDeDueno).
+ *   - update / delete: nadie. Un aporte es historial: no se edita ni se borra.
  */
 class AporteMetaPolicy extends PoliticaDeDueno
 {
-    public function update(User $usuario, \Illuminate\Database\Eloquent\Model $modelo): bool
+    public function view(User $usuario, Model $modelo): bool
+    {
+        return $modelo instanceof AporteMeta
+            && $modelo->meta->esParticipante($usuario);
+    }
+
+    public function update(User $usuario, Model $modelo): bool
     {
         return false;
     }
 
-    public function delete(User $usuario, \Illuminate\Database\Eloquent\Model $modelo): bool
+    public function delete(User $usuario, Model $modelo): bool
     {
         return false;
     }
