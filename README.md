@@ -41,6 +41,9 @@ cd cuentas-claras
 
 # 2. Instalar dependencias
 composer install
+npm install
+npm install chart.js
+npm run build
 
 # 3. Configurar entorno
 cp .env.example .env
