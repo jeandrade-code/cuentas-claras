@@ -11,8 +11,8 @@ use App\Models\User;
  *   - ver / aportar / finalizar / abandonar: participante aceptado (aportar, finalizar y abandonar
  *     además exigen meta activa).
  *   - invitar: solo quien CREÓ la meta, con la meta COMPARTIDA y activa (una meta individual no admite invitados).
- * Privacidad de aportes: la Policy de AporteMeta (solo el dueño ve su aporte) y las consultas por
- * usuario hacen el resto; ver la meta NO da acceso a los aportes del otro.
+ * Privacidad de aportes: solo los participantes aceptados ven el historial (AporteMetaPolicy) y
+ * ver la meta NO da acceso a personas ajenas. Los aportes no se editan ni se borran.
  */
 class MetaPolicy
 {

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Ingreso;
+use App\Support\Monto;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class IngresoController extends Controller
 {
-
     /**
      * Muestra el historial de ingresos adicionales con filtros.
      */
@@ -23,18 +23,18 @@ class IngresoController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
-        $consulta = \App\Models\Ingreso::delUsuario((int) $usuario->id);
+        $consulta = Ingreso::delUsuario((int) $usuario->id);
 
-        if (!empty($filtros['desde'])) {
+        if (! empty($filtros['desde'])) {
             $consulta->where('fecha', '>=', $filtros['desde']);
         }
-        if (!empty($filtros['hasta'])) {
+        if (! empty($filtros['hasta'])) {
             $consulta->where('fecha', '<=', $filtros['hasta']);
         }
-        if (!empty($filtros['q'])) {
+        if (! empty($filtros['q'])) {
             $consulta->where(function ($q) use ($filtros) {
-                $q->where('descripcion', 'like', '%' . $filtros['q'] . '%')
-                    ->orWhere('fuente', 'like', '%' . $filtros['q'] . '%');
+                $q->where('descripcion', 'like', '%'.$filtros['q'].'%')
+                    ->orWhere('fuente', 'like', '%'.$filtros['q'].'%');
             });
         }
 
@@ -52,6 +52,7 @@ class IngresoController extends Controller
             'filtros'
         ));
     }
+
     public function store(Request $request): RedirectResponse
     {
         $this->authorize('create', Ingreso::class);
@@ -90,6 +91,8 @@ class IngresoController extends Controller
     /** @return array<string,mixed> */
     private function validar(Request $request): array
     {
+        $request->merge(['monto' => Monto::normalizar($request->input('monto'))]);
+
         return $request->validate([
             'monto' => ['required', 'integer', 'min:1', 'max:999999999999'],
             'fecha' => ['required', 'date', 'before_or_equal:today'],

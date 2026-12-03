@@ -10,9 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * QUÉ ES : una meta de ahorro de un usuario familiar: INDIVIDUAL (solo él) o COMPARTIDA con otra persona (máx. 2).
- * PRIVACIDAD (RQNF-03): el avance es el TOTAL conjunto (suma en SQL). Nunca se cargan las filas de
- *   aportes del otro participante: para mostrar "tus aportes" se usa aportesDelUsuario($id).
+ * QUÉ ES : una meta de ahorro de un usuario familiar: INDIVIDUAL (solo él) o COMPARTIDA con varias personas.
+ * APORTES: el avance es el TOTAL conjunto (suma en SQL). Los participantes aceptados ven el
+ *   historial completo de aportes (quién aportó y cuánto); para "mis aportes" se usa aportesDelUsuario($id).
  */
 class Meta extends Model
 {
@@ -24,9 +24,20 @@ class Meta extends Model
 
     protected $casts = ['fecha_limite' => 'date', 'compartida' => 'boolean'];
 
-    public function creador(): BelongsTo { return $this->belongsTo(User::class, 'creador_id'); }
-    public function participaciones(): HasMany { return $this->hasMany(ParticipacionMeta::class); }
-    public function aportes(): HasMany { return $this->hasMany(AporteMeta::class); }
+    public function creador(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'creador_id');
+    }
+
+    public function participaciones(): HasMany
+    {
+        return $this->hasMany(ParticipacionMeta::class);
+    }
+
+    public function aportes(): HasMany
+    {
+        return $this->hasMany(AporteMeta::class);
+    }
 
     /** Metas donde la persona es participante ACEPTADO (la creadora entra como aceptada al crear). */
     public function scopeDelParticipante(Builder $consulta, int $usuarioId): Builder
@@ -44,10 +55,16 @@ class Meta extends Model
             ->exists();
     }
 
-    public function estaActiva(): bool { return $this->estado === 'activa'; }
+    public function estaActiva(): bool
+    {
+        return $this->estado === 'activa';
+    }
 
-    /** Compartida (con otra persona) o individual. Si el atributo no vino en la consulta, rige el default de la BD (true). */
-    public function esCompartida(): bool { return (bool) ($this->getAttribute('compartida') ?? true); }
+    /** Compartida (con varias personas) o individual. Si el atributo no vino en la consulta, rige el default de la BD (true). */
+    public function esCompartida(): bool
+    {
+        return (bool) ($this->getAttribute('compartida') ?? true);
+    }
 
     // El avance se CALCULA (no se guarda). Privacidad: esto es el total conjunto, no el desglose.
     public function totalConjunto(): int

@@ -28,10 +28,12 @@
                         </label>
 
                         <input
-                            type="number"
+                            type="text"
                             name="monto"
-                            min="1"
-                            value="{{ old('monto', $gasto->monto) }}"
+                            inputmode="numeric"
+                            value="{{ old('monto', number_format((int) $gasto->monto, 0, ',', '.')) }}"
+                            data-money
+                            autocomplete="off"
                             required
                             class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500"
                         >

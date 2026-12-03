@@ -75,7 +75,8 @@
                             inputmode="numeric"
                             value="{{ old('monto') }}"
                             placeholder="Ej: 45.000"
-                            oninput="this.value = this.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')"
+                            data-money
+                            autocomplete="off"
                             required
                             class="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"
                         >
@@ -326,12 +327,6 @@
         }
 
         tipoGasto.addEventListener('change', cambiarTipoGasto);
-
-        // El monto se muestra con puntos (45.000) pero se envía como entero (45000).
-        formulario.addEventListener('submit', function () {
-            const monto = document.getElementById('monto');
-            monto.value = monto.value.replace(/\./g, '');
-        });
     })();
 </script>
 

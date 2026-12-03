@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Categoria;
 use App\Models\GastoFijo;
-use App\Models\Notificacion;
-use App\Models\User;
 use App\Services\ServicioGastosFijos;
+use App\Services\ServicioNotificaciones;
+use App\Support\Monto;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,22 +39,22 @@ class GastoFijoController extends Controller
         $consulta = GastoFijo::delUsuario((int) $usuario->id)
             ->with([
                 'categoria',
-                'pagos' => fn($q) => $q->where('periodo', $periodo),
+                'pagos' => fn ($q) => $q->where('periodo', $periodo),
             ]);
 
-        if (!empty($filtros['categoria_id'])) {
+        if (! empty($filtros['categoria_id'])) {
             $consulta->where('categoria_id', $filtros['categoria_id']);
         }
 
-        if (!empty($filtros['q'])) {
+        if (! empty($filtros['q'])) {
             $consulta->where(function ($q) use ($filtros) {
-                $q->where('nombre', 'like', '%' . $filtros['q'] . '%')
-                    ->orWhere('descripcion', 'like', '%' . $filtros['q'] . '%');
+                $q->where('nombre', 'like', '%'.$filtros['q'].'%')
+                    ->orWhere('descripcion', 'like', '%'.$filtros['q'].'%');
             });
         }
 
         // Filtro por estado
-        if (!empty($filtros['estado'])) {
+        if (! empty($filtros['estado'])) {
             if ($filtros['estado'] === 'inactivo') {
                 $consulta->where('activo', false);
             } else {
@@ -103,6 +103,8 @@ class GastoFijoController extends Controller
     {
         $this->authorize('create', GastoFijo::class);
 
+        $request->merge(['monto' => Monto::normalizar($request->input('monto'))]);
+
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
             'monto' => ['required', 'integer', 'min:1'],
@@ -134,6 +136,8 @@ class GastoFijoController extends Controller
         GastoFijo $gastoFijo
     ): RedirectResponse {
         $this->authorize('update', $gastoFijo);
+
+        $request->merge(['monto' => Monto::normalizar($request->input('monto'))]);
 
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:100'],
@@ -205,7 +209,7 @@ class GastoFijoController extends Controller
     private function cancelarNotificacionesPendientes(
         GastoFijo $gastoFijo
     ): void {
-        app(\App\Services\ServicioNotificaciones::class)
+        app(ServicioNotificaciones::class)
             ->cancelarPorGastoFijo(auth()->user(), $gastoFijo);
     }
 }

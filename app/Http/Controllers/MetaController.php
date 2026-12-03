@@ -14,14 +14,12 @@ use Illuminate\View\View;
 
 /**
  * Metas compartidas (solo familiar; grupo D de rutas). La lógica vive en ServicioMetas.
- * PRIVACIDAD: aquí NUNCA se cargan los aportes del otro; show() solo trae los del usuario actual
- * y el total conjunto sale de una suma en SQL.
+ * APORTES: los participantes aceptados ven el historial completo de la meta (quién aportó y cuánto),
+ * incluido el de las demás personas. La meta individual solo tiene aportes de su dueño.
  */
 class MetaController extends Controller
 {
-    public function __construct(private ServicioMetas $metas)
-    {
-    }
+    public function __construct(private ServicioMetas $metas) {}
 
     public function index(Request $request): View
     {
@@ -32,7 +30,7 @@ class MetaController extends Controller
             ->delParticipante($yo->id)
             ->withSum('aportes', 'monto')                     // total conjunto, calculado en SQL
             ->with(['participaciones' => fn ($q) => $q->whereIn('estado_invitacion', ['aceptada', 'pendiente']),
-                    'participaciones.usuario:id,nombre'])    // solo NOMBRES, nunca aportes
+                'participaciones.usuario:id,nombre'])    // solo NOMBRES, nunca aportes
             ->latest()
             ->get();
 
@@ -59,17 +57,26 @@ class MetaController extends Controller
 
         $avance = $this->metas->avance($meta);
 
+        // Historial completo de la meta (con el nombre de quien aportó). El Gate de arriba ya
+        // garantiza que quien mira es participante aceptado.
+        $aportes = $meta->aportes()
+            ->with('usuario:id,nombre')
+            ->latest('fecha')
+            ->latest('id')
+            ->get();
+
         return view('app.metas.show', [
-            'meta'          => $meta->load('creador:id,nombre'),
-            'avance'        => $avance,
-            // Solo los aportes de quien mira. Los del otro no se consultan.
-            'aportes'       => $meta->aportesDelUsuario($yo->id)->latest('fecha')->latest('id')->get(),
-            'miTotal'       => (int) $meta->aportesDelUsuario($yo->id)->sum('monto'),
+            'meta' => $meta->load('creador:id,nombre'),
+            'avance' => $avance,
+            'aportes' => $aportes,
+            'miTotal' => (int) $aportes->where('user_id', $yo->id)->sum('monto'),
+            'totalesPorPersona' => $aportes->groupBy('user_id')
+                ->map(fn ($filas) => (int) $filas->sum('monto')),
             'participantes' => $meta->participaciones()
                 ->whereIn('estado_invitacion', ['aceptada', 'pendiente'])
                 ->with('usuario:id,nombre')->get(),
-            'puedeAportar'   => $yo->can('aportar', $meta),
-            'puedeInvitar'   => $yo->can('invitar', $meta),
+            'puedeAportar' => $yo->can('aportar', $meta),
+            'puedeInvitar' => $yo->can('invitar', $meta),
             'puedeFinalizar' => $yo->can('finalizar', $meta) && $meta->objetivoAlcanzado(),
             'puedeAbandonar' => $yo->can('abandonar', $meta),
         ]);

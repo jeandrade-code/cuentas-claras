@@ -242,8 +242,9 @@
 
                                 <div class="gf-field">
                                     <label for="monto_{{ $item->id }}">Monto mensual (COP)</label>
-                                    <input id="monto_{{ $item->id }}" type="number" name="monto" min="1" step="1"
-                                        value="{{ $item->monto }}" required>
+                                    <input id="monto_{{ $item->id }}" type="text" inputmode="numeric" name="monto"
+                                        value="{{ number_format((int) $item->monto, 0, ',', '.') }}" data-money
+                                        autocomplete="off" required>
                                 </div>
 
                                 <div class="gf-field">

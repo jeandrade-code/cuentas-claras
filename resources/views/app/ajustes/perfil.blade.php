@@ -145,7 +145,7 @@
                             <div class="ajustes-campo__sufijo">
                                 <input type="text" inputmode="numeric" id="ingreso_mensual" name="ingreso_mensual"
                                     value="{{ old('ingreso_mensual', $usuario->ingreso_mensual !== null ? number_format($usuario->ingreso_mensual, 0, ',', '.') : '') }}"
-                                    autocomplete="off" placeholder="Ej: 3.500.000" class="ajustes-campo__input">
+                                    autocomplete="off" placeholder="Ej: 3.500.000" class="ajustes-campo__input" data-money>
                                 <span class="ajustes-campo__sufijo-texto">COP</span>
                             </div>
                             <p class="ajustes-campo__hint">
@@ -246,14 +246,6 @@
     <script>
         (function () {
             /* ── Lógica del formulario ─────────────────────────────────── */
-            var ingreso = document.getElementById('ingreso_mensual');
-            if (ingreso) {
-                ingreso.addEventListener('input', function () {
-                    var valor = this.value.replace(/\D/g, '');
-                    this.value = valor.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-                });
-            }
-
             var fotoInput = document.getElementById('foto_perfil');
             var preview = document.querySelector('[data-avatar-preview]');
             if (fotoInput && preview) {

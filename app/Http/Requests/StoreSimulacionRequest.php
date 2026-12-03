@@ -2,10 +2,19 @@
 
 namespace App\Http\Requests;
 
+use App\Support\Monto;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreSimulacionRequest extends FormRequest
 {
+    /**
+     * Normaliza el monto para aceptar "10.000.000" o "$ 10.000.000".
+     */
+    protected function prepareForValidation(): void
+    {
+        $this->merge(['monto' => Monto::normalizar($this->input('monto'))]);
+    }
+
     /**
      * Valida los datos enviados para guardar una simulación de crédito.
      *

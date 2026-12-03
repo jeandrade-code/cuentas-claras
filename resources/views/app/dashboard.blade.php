@@ -635,7 +635,7 @@
       <label class="cc-modal__label" for="ingreso_mensual_input">Ingreso mensual (COP)</label>
       <input type="text" inputmode="numeric" id="ingreso_mensual_input" name="ingreso_mensual"
         value="{{ old('ingreso_mensual', $ingresoBase > 0 ? number_format($ingresoBase, 0, ',', '.') : '') }}"
-        placeholder="Ej: 3.500.000" class="input w-full" data-ingreso-input>
+        placeholder="Ej: 3.500.000" class="input w-full" data-money autocomplete="off">
       @error('ingreso_mensual')
         <p class="cc-modal__error">{{ $message }}</p>
       @enderror
@@ -658,7 +658,8 @@
       </p>
 
       <label class="cc-modal__label" for="ing_monto">Monto (COP)</label>
-      <input type="number" id="ing_monto" name="monto" min="1" step="1" required class="input w-full" placeholder="0">
+      <input type="text" inputmode="numeric" id="ing_monto" name="monto" required class="input w-full"
+        placeholder="Ej: 1.500.000" data-money autocomplete="off">
 
       <label class="cc-modal__label" for="ing_fecha">Fecha</label>
       <input type="date" id="ing_fecha" name="fecha" value="{{ now()->toDateString() }}" max="{{ now()->toDateString() }}"
@@ -706,14 +707,6 @@
           });
         }
       }
-
-      /* Formato de ingreso en el modal de editar base */
-      document.querySelectorAll('[data-ingreso-input]').forEach(function (input) {
-        input.addEventListener('input', function () {
-          var valor = this.value.replace(/\D/g, '');
-          this.value = valor.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        });
-      });
 
       /* Abrir modal si venimos desde el topbar */
       if (sessionStorage.getItem('abrir_modal_ingreso') === '1') {
