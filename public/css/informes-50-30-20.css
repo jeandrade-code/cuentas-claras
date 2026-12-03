@@ -400,3 +400,22 @@
     Display: flex;
     gap: 8px;
 }
+
+/* ---------- Resumen del informe: desglose de ingreso ---------- */
+.inf-resumen--ingreso { grid-template-columns: 1fr; }
+.inf-stat__sub {
+  margin: 4px 0 0;
+  font-size: .78rem;
+  color: var(--on-surface-variant);
+}
+.inf-stat__sub strong { color: var(--primary); }
+
+/* ---------- Canvas del informe ---------- */
+.inf-canvas-container {
+  position: relative;
+  width: 100%;
+  height: 260px;
+}
+@media (max-width: 640px) {
+  .inf-canvas-container { height: 220px; }
+}

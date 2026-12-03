@@ -4,48 +4,55 @@ Documento de contexto para cualquier persona o IA que vaya a trabajar en el cód
 ======================================================================
 Leer completo antes de escribir código. Resume QUÉ es el sistema, QUÉ está hecho,
 QUÉ falta, CÓMO está organizado, TODAS las rutas y las reglas que no se pueden romper.
-Versión: después de J1..J8, J6, J5, V1..V5, N1..N5, verificación de correo, rediseño
-del correo de reset, restricción de Ajustes al admin, página 404, expiración de
-sesión, iconografía por categoría, íconos personalizables, dashboard del admin,
-mejoras de seguridad de J9 (auditoría, notificaciones, CSP, re-auth, throttles),
-ONBOARDING TOUR, ADMIN ELIMINA CATEGORÍAS y FOTO DE PERFIL.
-Fecha: 2026-10-22 (v2).
+Versión: v4 — verificación directa del código real (2026-11-18), sobre la base de v3
+(2026-11-12).
+Fecha: 2026-11-18 (v4).
 
-Cambios respecto al 2026-10-22 (v1):
-  · ONBOARDING TOUR (motor sin dependencias):
-    - public/js/onboarding.js + public/css/onboarding.css.
-    - Componente <x-onboarding-tour name="..." :auto-start="..." />.
-    - Tours: dashboard (7 pasos) y admin-panel (6 pasos).
-    - Targets con data-tour="..." en dashboard, admin/panel, sidebar,
-      sidebar-admin y topbar (botón hamburguesa).
-    - Botón "Ver tour de nuevo" en Ajustes/Perfil (data-tour-start).
-    - Evento cc-tour:finished revela la welcome card del dashboard.
-    - Persistencia en localStorage cc-tour:{name}.
-    - API pública: CCOnboarding.start / autoStart / restart / reset / isDone.
-    - Decisión #68.
+CAMBIOS RESPECTO A v3 (2026-11-12)  [NUEVO v4]:
+  · INGRESOS ADICIONALES: Nueva entidad `Ingreso` (tabla `ingresos`) para registrar 
+    dinero extra (freelance, bonos, ventas, etc.).
+  · REGLA 50/30/20 ACTUALIZADA: El ingreso total del mes ahora es 
+    `users.ingreso_mensual` + SUM(ingresos del mes). Todos los cálculos (Dashboard, 
+    Informe) usan esta nueva base.
+  · DASHBOARD: KPI de ingreso ahora es editable (modal con lápiz). Nueva tarjeta 
+    para gestionar ingresos adicionales. Gráfica de Ingresos vs Gastos (12 meses).
+  · INFORME: Se agregó el desglose (Base + Adicionales) al resumen. Se añadieron 
+    dos gráficas nuevas: Comparativa del mes y Tendencia 12 meses. Exportaciones 
+    (CSV/Word) actualizadas.
+  · FILTROS SERVER-SIDE: Implementado el componente reutilizable `<x-barra-filtros>`.
+    - Gastos: filtros por fechas, categoría y búsqueda.
+    - Gastos Fijos: filtros por categoría, estado y búsqueda (sin mes, siempre actual).
+  · CHART.JS: Gráficas reescritas usando líneas suavizadas con plugin personalizado 
+    para fondos alternados (bandas) en `resources/js/app.js`.
+  · LIMPIEZA TÉCNICA: Eliminado hack de `auth()->loginUsingId(1)` en `GastoController`.
+    Las validaciones manuales de dueño fueron reemplazadas por Policies.
+  · NUEVO SERVICIO: `ServicioIngresos` centraliza el cálculo del ingreso total.
+  · TESTS: 249 pruebas pasando (895 assertions).
 
-  · ADMIN PUEDE ELIMINAR CATEGORÍAS DEL SISTEMA:
-    - Ruta nueva: DELETE /admin/categorias/{categoria}
-      (admin.categorias.destroy, throttle:30,1).
-    - CategoriaSistemaController@destroy con re-auth y auditoría.
-    - Solo se elimina si gastos_count + gastos_fijos_count = 0.
-    - Si tiene referencias: error "Está en uso".
-    - UI: botón "Eliminar" en admin/categorias (deshabilitado si en uso).
-    - Decisión #69.
-
-  · FOTO DE PERFIL (para cualquier rol, incluido admin):
-    - Migración 2026_10_22_100000_agregar_foto_perfil_a_users_table.
-    - Columna users.foto_perfil (string 255, nullable).
-    - Archivo en storage/app/public/avatares/ (dev) o S3/R2 (prod).
-    - Accessor User::avatar_url (URL relativa en dev).
-    - Componente <x-user-avatar> con fallback a iniciales.
-    - Campo en Ajustes/Perfil con avatar inline + overlay "Cambiar ícono".
-    - Se borra al eliminar la cuenta.
-    - Sección §17 dedicada a almacenamiento (dev + prod).
-    - Decisión #70.
-
-Rutas: +1 = 69 rutas reales (11+9+37+0+12) + Route::fallback() = 70 mostradas
-por artisan.
+CAMBIOS RESPECTO A v2 (2026-10-22)  [v3]:
+  · Conteo real de rutas: 76 mostradas por `php artisan route:list --except-vendor`
+    (75 con nombre + Route::fallback()). El v2 decía 70 (69 + fallback).
+  · Se agregaron a la lista de rutas (existen en el código, no en v2):
+      - GET  /robots.txt               (closure en routes/web.php)
+      - GET  /sitemap.xml              (SitemapController@index)
+      - GET  /informes/exportar/csv
+      - GET  /informes/exportar/word
+      - GET  /informes/historial/{id}/exportar/csv
+      - GET  /informes/historial/{id}/exportar/word
+  · Existe un SitemapController (no estaba en v2).
+  · Existen TRES comandos programados (no uno):
+      - alertas:gastos-fijos              (diario 07:00)
+      - informes:guardar-mensuales        (mensual, día 1 a las 00:05)
+      - informes:notificar-disponibles    (mensual, día 1 a las 07:05)
+  · Tipo de notificación nuevo real: 'informe_disponible'
+    (clave_unica = "informe_disponible:{YYYY-MM}").
+  · "Gastos hormiga": el código NO usa ServicioGastosHormiga. La regla vigente
+    está inline en InformeController::calcularMes() y es distinta
+    (frecuencia >= 5 && porcentaje >= 5). ServicioGastosHormiga existe como
+    código muerto (regla monto <= 20000 && frecuencia >= 3). Ver §18.
+  · GastoController@index y @create tenían un hack de dev (ver §18).
+  · Documentados lockForUpdate() y DB::transaction en ServicioMetas::invitar
+    y ServicioGastosFijos::marcarPagado.
 
 ----------------------------------------------------------------------
 1. QUÉ ES EL SISTEMA
@@ -53,44 +60,32 @@ por artisan.
 Cuentas Claras es una aplicación web de finanzas personales y familiares, en español y en
 pesos colombianos (COP, siempre enteros, nunca decimales). Permite:
   - Registrar gastos diarios y administrar categorías (propias y del sistema).
+  - Registrar ingresos base (recurrentes) e ingresos adicionales (variables). [v4]
   - Asignar un ícono propio a cada categoría (elegido de un catálogo de 16 opciones).
-    Si el usuario o el admin no eligen uno, se usa un fallback automático (por nombre para
-    las del sistema, por bloque 50/30/20 para las demás).
   - Registrar gastos fijos mensuales (arriendo, servicios...) con vencimientos y alertas
     automáticas 3 días antes.
   - Simular créditos (sistema francés) y guardar las simulaciones.
-  - Ver un informe mensual contra la regla 50/30/20.
+  - Ver un informe mensual contra la regla 50/30/20, exportarlo a CSV y a Word (.doc).
+  - Visualizar gráficas interactivas de Ingresos vs Gastos y distribución. [v4]
+  - Filtrar gastos y gastos fijos por fecha, categoría, texto y estado. [v4]
   - Metas de ahorro INDIVIDUALES o COMPARTIDAS entre DOS usuarios "familiar" (máx. 2),
     con privacidad de aportes.
   - Cambiar el tipo de cuenta (estándar <-> familiar) desde Ajustes. Exclusivo para
     estandar y familiar; el admin no tiene acceso.
   - Cambiar el correo electrónico con verificación por enlace (token de un solo uso,
     1 hora, correo al NUEVO destino).
-  - Administración (usuarios, roles, categorías del sistema, estadísticas agregadas
-    y dashboard del administrador en /admin/panel).
-  - El admin también puede elegir el ícono de cada categoría del sistema.
-  - Auditoría de acciones del admin en /admin/auditoria (solo lectura).
+  - Administración (usuarios, roles, categorías del sistema, estadísticas agregadas,
+    dashboard del administrador en /admin/panel y auditoría en /admin/auditoria).
   - Modo claro / oscuro con persistencia en localStorage y favicon dinámico.
   - Tinte por rol: verde (estándar), morado (familiar), azul (administrador).
   - Iconografía por categoría (SVG propio, color por bloque 50/30/20, personalizable).
-  - Skip link, página 403 y 404 personalizadas, expiración de sesión (15 min),
-    correos con identidad de marca.
-  - Seguridad reforzada en J9:
-    · CSP (Content-Security-Policy) + X-Frame-Options + nosniff + HSTS.
-    · Notificaciones de seguridad por correo (password/email/account/login).
-    · Re-autenticación (current_password) para acciones destructivas.
-    · Registro de auditoría de cada cambio hecho por el admin.
-    · Notificación al usuario cuando sus intentos de login se bloquean.
-  - Onboarding tour guiado (7 pasos en dashboard, 6 en admin) con spotlight,
-    tooltip que se posiciona arriba/abajo del target, persistencia en
-    localStorage, y botón "Ver tour de nuevo" en Ajustes/Perfil.
-  - Foto de perfil circular, editable desde Ajustes/Perfil mediante un overlay
-    "Cambiar ícono" que abre el selector de archivos.
-  - El administrador puede eliminar categorías del sistema SOLO si no tienen
-    gastos ni gastos fijos asociados.
-  - Almacenamiento de imágenes: dev usa symlink local (storage:link),
-    producción puede migrar a S3/R2 sin cambiar el código (el disk 'public' es
-    la abstracción).
+  - Seguridad reforzada en J9: CSP, notificaciones de seguridad, re-autenticación.
+  - Onboarding tour guiado (7 pasos en dashboard, 6 en admin) con spotlight.
+  - Foto de perfil circular, editable desde Ajustes/Perfil.
+  - El administrador puede eliminar categorías del sistema SOLO si no tienen gastos.
+  - [NUEVO v3] robots.txt y sitemap.xml dinámicos para SEO (rutas públicas).
+  - [NUEVO v3] Chart.js empaquetado con Vite para las gráficas de informes.
+
 El diseño visual YA ESTÁ HECHO (vistas Blade + CSS + JS). EL DISEÑO NO SE CAMBIA.
 
 Equipo: Juan (base, seguridad, reglas), Nikol (dinero del día a día), Valeria (cálculo y
@@ -107,8 +102,8 @@ HECHO (J1 - Fase 1):
   [x] Modo demo DESCARTADO.
 
 HECHO (J2 - Base de datos, 2026-10-05, Juan):
-  [x] 20 tablas con migraciones.
-  [x] 12 modelos en app/Models.
+  [x] 21 tablas con migraciones.
+  [x] 13 modelos en app/Models.
   [x] Fábricas y semillas.
   [x] tests/Feature/BaseDeDatosTest.php: 20 pruebas.
   [x] Campo users.consentimiento_datos_at.
@@ -120,7 +115,7 @@ HECHO (J3 - Autenticación, 2026-10-06, Juan; 32 pruebas):
 
 HECHO (J4 - Roles, permisos y aislamiento, 2026-10-06, Juan):
   [x] Middleware CuentaActiva y RolRequerido.
-  [x] Policies: Gasto, GastoFijo, SimulacionCredito, Notificacion, Informe, Categoria.
+  [x] Policies: Gasto, GastoFijo, SimulacionCredito, Notificacion, Informe, Categoria, Ingreso [v4].
   [x] Scope delUsuario (trait PerteneceAUsuario).
   [x] Se responde 403 cuando el recurso existe pero es ajeno.
 
@@ -135,278 +130,64 @@ HECHO (J5 - Metas compartidas, 2026-10-07; reapertura 2026-10-08):
 HECHO (Modo claro/oscuro + tinte + transiciones, 2026-10-14):
   [x] public/js/theme.js, theme.css, transiciones.css/js.
   [x] data-account-type en el <html>.
-  [x] Píldora .topbar-acciones.
-  [x] Botones de gastos migrados a clases del sistema.
 
 HECHO (J6 - Alertas y notificaciones, 2026-10-16, Juan):
   [x] ServicioNotificaciones (C4).
   [x] Comando alertas:gastos-fijos (07:00). Idempotente. Acepta --fecha.
-  [x] Campana del topbar cuenta notificaciones reales.
   [x] Refactor de N3: delega en ServicioNotificaciones.
-  [x] Bugfix de N3: proximosAVencer incluye el día límite.
-  [x] tests/Feature/AlertasTest.php: 7 pruebas.
 
 HECHO (J8a - ServicioCuentas::eliminarCuenta, 2026-10-16, Juan):
   [x] No permite eliminar al último admin activo.
   [x] Cancela metas compartidas activas y avisa al otro.
-  [x] Transferencia de creador_id antes de borrar.
-  [x] tests/Feature/EliminarCuentaTest.php: 6 pruebas.
 
 HECHO (J8 - Dashboard, 2026-10-16, Juan):
-  [x] DashboardController@index con métricas, 50/30/20, vencimientos, últimos gastos,
-      notificaciones, tarjeta de metas (familiar) y bienvenida.
-  [x] app/Models/Gasto.php: casts de fecha y monto.
+  [x] DashboardController@index con métricas, 50/30/20, vencimientos, últimos gastos.
   [x] tests/Feature/DashboardTest.php: 8 pruebas.
-  [x] theme.css reescrito. gastos-fijos.css con bloque de modo oscuro.
-  [x] TODO(J8) CERRADO (2026-10-22): Gasto::delPeriodo usado en DashboardController.
 
 HECHO (J7 - Administración, 2026-10-16, Juan):
   [x] Migración #23: categorias.activa + índice (user_id, activa).
   [x] ServicioCuentas: cambiarRol, suspender, reactivar.
   [x] Admin\UsuarioController, CategoriaSistemaController, EstadisticaController.
-  [x] Vistas admin rediseñadas.
-  [x] Tinte admin (Core Blue).
-  [x] Pruebas: Admin\UsuariosTest (9), CategoriasSistemaTest (6), EstadisticasTest (3).
 
-HECHO (Pulido y mejoras visuales, 2026-10-16, Juan):
-  [x] Logo SVG inline, favicon dinámico, theme-color, skip link, 403 personalizada.
-  [x] theme.css reescrito (bloques 8, 9, 10, 11) + hovers en oscuro.
-  [x] Selects nativos adaptados (bloque 7).
-  [x] gastos-fijos.css limpiado a tokens.
-  [x] Refactor de ServicioMetas::notificar -> ServicioNotificaciones.
-  [x] sidebar-admin.blade.php corregido.
-  [x] README.md. docs/juan/J9_Checklist_Previo.txt.
+HECHO (V1 a V5 - Créditos, Informes, Ajustes, Revisión visual):
+  [x] CalculadoraCredito, GeneradorInforme, AjustesController.
 
-HECHO (V1 - Simulador de créditos):
-  [x] CalculadoraCredito, controller, vista app/creditos/simulador.
-  [x] Semáforo de capacidad de endeudamiento.
-  [x] tests/Unit/CalculadoraCreditoTest.php: 3 pruebas.
-
-HECHO (V2 - Historial de simulaciones):
-  [x] SimulacionCreditoController: index, destroy.
-  [x] Vista app/creditos/historial.
-  [x] Rutas creditos.historial y creditos.eliminar.
-  [x] Eliminar propia; ajena 403 (Policy).
-
-HECHO (V3 - Informes 50/30/20, 2026-10-17, Valeria):
-  [x] GeneradorInforme.
-  [x] InformeController: actual, guardar, historial, ver.
-  [x] tests/Feature/InformesTest.php: 4 pruebas.
-  [x] Regla: informe guardado no se recalcula.
-
-HECHO (V4 - Ajustes completo, 2026-10-17, Valeria):
-  [x] AjustesController: perfil, actualizarPerfil, tipoCuenta, cambiarTipo,
-      eliminarCuenta, destruirCuenta, confirmarCorreo, reenviarConfirmacionCorreo.
-  [x] UpdatePerfilRequest: ingreso formateado, email único, contraseña actual
-      obligatoria si cambia contraseña o correo.
-  [x] Vistas app/ajustes/*.
-  [x] Aviso "cambio de correo pendiente" con reenvío.
-  [x] Fix del remember_token al eliminar.
-  [x] tests/Feature/AjustesTest.php: 25 pruebas.
-
-HECHO (V5 - Revisión visual):
-  [x] Checklist en 1440, 768, 390 px.
-  [x] Revisión de tinte y modo oscuro.
-  [x] Correcciones visuales aplicadas.
-
-HECHO (N1 - Gastos):
-  [x] GastoController: index, create, store, update, destroy, edit.
-  [x] Filtro por mes y total del mes (C1).
-  [x] Scope delPeriodo en Gasto.
-  [x] Vistas app/gastos/index y create.
-  [x] Pruebas con fábricas + aislamiento.
-
-HECHO (N2 - Categorías):
-  [x] CategoriaController: index, store, update, destroy.
-  [x] StoreCategoriaRequest.
-  [x] Vista app/categorias/index con botones del sistema, candado SVG y modal de traslado.
-  [x] Nombre único por usuario.
-  [x] Categoria::activas() aplicado.
-  [x] Pruebas de aislamiento.
-
-HECHO (N3 - Gastos fijos):
-  [x] GastoFijoController: index, store, update, destroy, pagar.
-  [x] ServicioGastosFijos completo.
-  [x] Vista app/gastos-fijos/index con icono por categoría y layout compacto.
-  [x] tests/Unit/ServicioGastosFijosTest.php: 7 pruebas.
-  [x] tests/Feature/GastoFijoControllerTest.php: 5 pruebas.
-
-HECHO (N4 - Notificaciones, 2026-10-17, Nikol):
-  [x] NotificacionController: index, leer, leerTodas.
-  [x] Vistas app/notificaciones/index y _icono.
-  [x] CSS notificaciones.css con tokens + dark mode por tipo.
-  [x] tests/Feature/NotificacionesTest.php: 6 pruebas.
-
-HECHO (Verificación de cambio de correo, 2026-10-17, Juan):
-  [x] Migraciones 2026_10_17_100000 y 2026_10_17_120000.
-  [x] ServicioCuentas: solicitarCambioCorreo, reenviarConfirmacionCorreo,
-      confirmarCambioCorreo.
-  [x] Notificación ConfirmarCambioCorreo + vista.
-  [x] Rutas nuevas. Logout forzado tras confirmar.
-  [x] 7 pruebas nuevas en AjustesTest.
-
-HECHO (Rediseño del correo de reset, 2026-10-17, Juan):
-  [x] Vista emails/restablecer-contrasena.blade.php.
-  [x] Notificación RestablecerContrasena reescrita.
-  [x] config/auth.php: expire 30 minutos (AUTH_PASSWORD_RESET_EXPIRE).
-
-HECHO (Restricción de Ajustes al admin, 2026-10-19, Juan):
-  [x] Rutas tipo-cuenta y eliminar-cuenta: middleware('rol:estandar,familiar').
-  [x] AjustesController: abort_unless como defensa en profundidad.
-  [x] _tabs.blade.php: el admin solo ve "Perfil".
-  [x] AjustesTest: 4 pruebas nuevas (admin 403).
-  [x] PermisosTest: GRUPO_B y GRUPO_B_FINANCIERO separados.
-
-HECHO (Página 404 + Route::fallback(), 2026-10-19, Juan):
-  [x] resources/views/errors/404.blade.php.
-  [x] Route::fallback() al final del bloque privado.
-  [x] AuthTest: GET /cerrar-sesion cambia a 404 y verifica que NO cierra sesión.
-
-HECHO (Expiración de sesión por inactividad, 2026-10-19, Juan):
-  [x] ExpirarSesionPorInactividad.php: LIMITE_MINUTOS = 15.
-  [x] Alias 'sesion.inactividad' registrado en bootstrap/app.php.
-  [x] Aplicado ANTES de 'auth' en el grupo privado.
-  [x] .env.example: SESSION_LIFETIME=480 (Laravel no expira antes que el middleware).
-  [x] Mensaje "Tu sesión expiró por inactividad. Vuelve a iniciar sesión.".
-
-HECHO (Iconografía por categoría y tarjetas compactas, 2026-10-19):
-  [x] Componente <x-categoria-icono> con fallback por nombre/bloque.
-  [x] Icono en cada tarjeta de gastos fijos (color por bloque).
-  [x] Categorías con botones del sistema, SVG de candado, modal de traslado.
-
-HECHO (Ícono personalizable por categoría, 2026-10-20):
-  [x] Migración 2026_10_20_155857_agregar_icono_a_categorias_table.
-  [x] Categoria::ICONOS (16 opciones) + iconoResuelto().
-  [x] StoreCategoriaRequest valida 'icono' con Rule::in(ICONOS).
-  [x] CategoriaController@store guarda 'icono'.
-  [x] <x-categoria-icono> acepta prop :icono.
-  [x] Vista categorias/index con selector visual en crear y editar.
-  [x] Admin: store/update validan y guardan 'icono'.
-  [x] Vista admin/categorias con selector.
-
-HECHO (Ocultar ingreso mensual al admin, 2026-10-20):
-  [x] UpdatePerfilRequest: prepareForValidation borra ingreso_mensual si admin.
-  [x] rules(): prohibitedIf en ingreso_mensual.
-  [x] AjustesController@actualizarPerfil: no asigna ingreso_mensual si admin.
-  [x] perfil.blade.php: campo envuelto en @if(!$esAdmin).
-  [x] tests: 204 passed (776-777 assertions).
-
-HECHO (Dashboard del administrador + fix del header, 2026-10-21):
-  [x] routes/modulos/admin.php: GET /admin/panel -> admin.panel.
-  [x] app/Http/Controllers/Admin/PanelController.php (nuevo): KPIs con COUNT.
-  [x] resources/views/admin/panel.blade.php (nuevo).
-  [x] tests/Feature/Admin/PanelTest.php (nuevo): 5 pruebas.
-  [x] header.blade.php: "Ir a mi panel" según rol.
-  [x] sidebar-admin.blade.php: ítem "Panel".
-  [x] /admin/estadisticas se mantiene como agregados detallados.
-  [x] Decisión #60.
+HECHO (N1 a N5 - Gastos, Categorías, Fijos, Notificaciones, Landing):
+  [x] GastoController, CategoriaController, GastoFijoController.
 
 HECHO (J9 - Seguridad, 2026-10-22):
-  [x] Migración 2026_10_22_000000_crear_auditorias_table.
-  [x] Migración 2026_10_22_000001_agregar_login_ip_a_users_table.
-  [x] app/Models/Auditoria.php.
-  [x] app/Services/Auditoria.php.
-  [x] app/Http/Controllers/Admin/AuditoriaController.php.
-  [x] resources/views/admin/auditoria.blade.php.
-  [x] routes/modulos/admin.php: GET /admin/auditoria.
-  [x] sidebar-admin.blade.php: ítem "Auditoría".
-  [x] Auditoría en UsuarioController y CategoriaSistemaController.
-  [x] app/Notifications/AlertaSeguridad.php (ShouldQueue).
-  [x] resources/views/emails/alerta-seguridad.blade.php.
-  [x] User: esIpNueva(), registrarLogin(), rutaPanel() + helpers 2FA (no usados).
-  [x] LoginController: detecta IP nueva + notifica.
-  [x] PasswordResetController@actualizar: notifica password.changed.
-  [x] AjustesController@confirmarCorreo: notifica email.changed al correo VIEJO.
-  [x] LoginRequest: notificarBloqueo() con Cache 1h.
-  [x] Admin/EliminarUsuarioRequest.php.
-  [x] Admin/EliminarCategoriaSistemaRequest.php.
-  [x] SecurityHeaders: CSP permisiva + HSTS.
-  [x] Throttles inline en auth, ajustes, admin.
-  [x] app/Models/Gasto.php: scopeDelPeriodo($anio, $mes).
-  [x] DashboardController usa Gasto::delPeriodo.
-  [x] Tests: AuthTest, Admin/UsuariosTest, Admin/CategoriasSistemaTest,
-      Admin/AuditoriaTest, AjustesTest actualizados.
-  [x] docs/juan/J9_Checklist_Previo.txt + docs/juan/deploy.sh.
-  [x] Tests finales: ~214 passing.
+  [x] Auditorías, CSP, notificaciones de seguridad, re-auth destructivas.
 
-HECHO (Onboarding tour + admin elimina categorías + foto de perfil,
-       2026-10-22 v2):
+HECHO (Onboarding tour + admin elimina categorías + foto de perfil, 2026-10-22 v2):
+  [x] Motor de tour en JS, admin puede borrar categorías vacías, foto de perfil.
 
-  ONBOARDING TOUR:
-  [x] public/js/onboarding.js: motor sin dependencias.
-  [x] public/css/onboarding.css: spotlight + tooltip + mobile.
-  [x] resources/views/components/onboarding-tour.blade.php.
-  [x] data-tour="metricas|distribucion|proximos|ultimos|notificaciones|
-      menu-lateral" en app/dashboard.blade.php.
-  [x] data-tour="kpis|distribucion-roles|ultimos-usuarios|ultimas-categorias|
-      sidebar-admin" en admin/panel.blade.php.
-  [x] data-tour="menu-lateral" en components/sidebar.blade.php.
-  [x] data-tour="sidebar-admin" en components/sidebar-admin.blade.php.
-  [x] data-tour="menu-movil" en components/topbar.blade.php.
-  [x] Botón "Ver tour de nuevo" en app/ajustes/perfil.blade.php.
-  [x] Evento cc-tour:finished → revela welcome card del dashboard.
-  [x] Fix: appendChild a <html>, no a <body> (bug position:fixed con
-      body{transform}).
-  [x] Fix: scroll-behavior: auto !important durante scroll al target.
-  [x] Fix: poll de rect estabilizado 5 frames.
-  [x] Fix: animation sin translateY residual.
-  [x] Decisión #68.
+HECHO (Automatización de Informes y Gastos Hormiga, 2026-11-12 v3):
+  [x] Comandos programados de guardado y notificación de informes.
+  [x] Exportación a CSV y Word. Chart.js con Vite. Sitemap.xml.
 
-  ADMIN ELIMINA CATEGORÍAS:
-  [x] routes/modulos/admin.php: DELETE /admin/categorias/{categoria}
-      → admin.categorias.destroy (throttle:30,1).
-  [x] CategoriaSistemaController@destroy: COUNT gastos + gastos fijos;
-      si > 0 → error "Está en uso"; si = 0 → delete con try/catch
-      QueryException + auditoría categoria.eliminar.
-  [x] admin/categorias.blade.php: botón "Eliminar" + modal con password +
-      bloque de errores global + tooltip si está en uso.
-  [x] Aviso contextual del header actualizado.
-  [x] Decisión #69.
-
-  FOTO DE PERFIL:
-  [x] Migración 2026_10_22_100000_agregar_foto_perfil_a_users_table.
-  [x] User: foto_perfil en $fillable + accessor avatar_url (URL relativa).
-  [x] components/user-avatar.blade.php (fallback a iniciales).
-  [x] UpdatePerfilRequest: reglas foto_perfil + eliminar_foto + mensajes.
-  [x] AjustesController@actualizarPerfil: maneja la subida con
-      Storage::disk('public')->delete/store.
-  [x] ServicioCuentas::eliminarCuenta: borra el archivo del disco antes
-      del delete.
-  [x] app/ajustes/perfil.blade.php: form con enctype multipart, avatar
-      inline, overlay "Cambiar ícono", preview con FileReader, checkbox
-      "Quitar foto actual".
-  [x] components/topbar.blade.php: <x-user-avatar :user :size="36" />.
-  [x] Sección §17 dedicada a almacenamiento dev/prod.
-  [x] Decisión #70.
-
-  Automatización de Informes y Gastos Hormiga:
-  [x] Comando `informes:guardar-mensuales` programado para el día 1 de cada mes a las 00:05.
-      Calcula y guarda el informe del mes anterior para todos los usuarios activos.
-      Idempotente y acepta --fecha para simular.
-  [x] Servicio `App\Services\ServicioGastosHormiga.php` (nuevo). Centraliza la detección
-      de gastos recurrentes (repetición + impacto en el total).
-  [x] Vista `resources/views/app/informes/exportar-word.blade.php` (nuevo). Plantilla Word.
-  [x] Integración de Chart.js para las gráficas (dona y barras) de los informes.
-  [x] Uso de Vite para empaquetar Chart.js (npm install + npm run build).
+HECHO (NUEVO v4 - Ingresos Adicionales y Filtros, 2026-11-18):
+  [x] Migración `create_ingresos_table`.
+  [x] Migración `add_ingresos_adicionales_to_informes_table`.
+  [x] Modelo `Ingreso` + Relación `User::ingresos()`.
+  [x] Servicio `ServicioIngresos`.
+  [x] Controlador `IngresoController` (store, update, destroy).
+  [x] FormRequest `UpdateIngresoBaseRequest`.
+  [x] Policy `IngresoPolicy`.
+  [x] Rutas nuevas en `panel.php`.
+  [x] Dashboard rediseñado (KPI editable, tarjeta de ingresos, gráficas de línea).
+  [x] Informe actualizado (cálculos sobre ingreso total, gráficas comparativas).
+  [x] Componente `<x-barra-filtros>` y CSS `barra-filtros.css`.
+  [x] Filtros server-side en `GastoController` y `GastoFijoController`.
+  [x] Tour de onboarding actualizado (nuevos pasos).
+  [x] Tests: 249 passing (895 assertions).
 
 EN CURSO:
   N5 (Nikol): landing final y páginas legales.
-    - En progreso. Reemplaza los Route::view de público.php por vistas completas.
-    - Pendiente: validar cifras y promesas (decisión #21).
 
 PENDIENTE J9.2:
-  [ ] 2FA (TOTP) para usuarios y admin:
-      · Paquetes: pragmarx/google2fa + bacon/bacon-qr-code.
-      · Migración 2026_10_22_000002 (two_factor_secret,
-        two_factor_confirmed_at).
-      · TwoFactorController, rutas, 3 vistas.
-      · Decisión #67.
-  [ ] composer audit no se pudo correr (Composer no accesible desde Git Bash
-      del entorno local; el comando correcto es
-      php /c/Users/juane/.config/herd-lite/bin/composer.phar audit).
-  [ ] Auditoría de logs (grep "Log::" app/) no se pudo correr.
-  [ ] Script backup-cuentas-claras.sh no está instalado en servidor.
-
+  [ ] 2FA (TOTP) para usuarios y admin.
+  [ ] composer audit.
+  [ ] Script backup-cuentas-claras.sh.
 
 .env DE DESARROLLO: copiar .env.example a .env, php artisan key:generate,
 APP_ENV=local, APP_DEBUG=true, APP_LOCALE=es, DB_CONNECTION=sqlite,
@@ -414,147 +195,69 @@ SESSION_DRIVER=database, SESSION_LIFETIME=480, CACHE_STORE=database,
 QUEUE_CONNECTION=database, MAIL_MAILER=log, AUTH_PASSWORD_RESET_EXPIRE=30.
 Primera vez: php artisan migrate:fresh --seed.
 Además: php artisan storage:link (necesario para foto de perfil y adjuntos).
+Además  [NUEVO v3]: npm install && npm install chart.js && npm run build.
 
 ENTORNO LOCAL (2026-10-22):
   · PHP 8.4.0 vía Laravel Herd en /c/Users/juane/.config/herd-lite/bin/php.
   · Composer vía Herd en /c/Users/juane/.config/herd-lite/bin/composer.phar.
-  · Comando correcto desde Git Bash:
-      php /c/Users/juane/.config/herd-lite/bin/composer.phar <subcomando>
-  · NO usar C:\xampp\php\php.exe (PHP 8.2, incompatible con composer.lock).
 
 ----------------------------------------------------------------------
 3. STACK Y CONFIGURACIÓN
 ----------------------------------------------------------------------
   Backend ........ PHP 8.4 + Laravel 11/12 (bootstrap/app.php).
-  Vistas ......... Blade. Sin Vite compilado para CSS, PERO se usa Vite para empaquetar Chart.js
+  Vistas ......... Blade. Sin Vite compilado para CSS, PERO se usa Vite para
+                   empaquetar Chart.js (resources/js/app.js).  [NUEVO v3]
   Estilos ........ public/css/style.css · theme.css · transiciones.css ·
                    menu-usuario.css + un CSS por pantalla
                    (+ onboarding.css para el tour).
   Scripts ........ shell.js · theme.js · transiciones.js ·
                    simulador-de-creditos.js · crear-usuario.js
-  Build Frontend . npm install && npm install chart.js && npm run build (obligatorio antes de
-                   correr el proyecto para compilar los assets de Chart.js).
                    (+ onboarding.js para el tour).
-  Fuentes/íconos . Plus Jakarta Sans (display=swap) + Material Symbols
-                   (display=block) + SVGs inline (logo, iconos de categoría,
-                   botones con icono).
-  Base de datos .. SQLite en desarrollo (database/database.sqlite, ignorado);
-                   la definitiva se decide en J9. Pruebas: SQLite en memoria.
+  Build Frontend . npm install && npm install chart.js && npm run build.
+  Base de datos .. SQLite en desarrollo. Pruebas: SQLite en memoria.
   Idioma/moneda .. español; COP en enteros. Zona horaria America/Bogota.
   Tema ........... claro | oscuro en <html data-theme="...">.
   Tipo de cuenta . 'estandar' | 'familiar' | 'administrador' en
                    <html data-account-type="...">.
-  Correos ........ MAIL_MAILER=log en desarrollo. En J9 se configura SMTP real.
-  Sesión ......... SESSION_DRIVER=database; SESSION_LIFETIME=480 (Laravel no
-                   expira antes que el middleware). Expiración efectiva: 15
-                   minutos vía middleware 'sesion.inactividad'. El mensaje
-                   "Tu sesión expiró por inactividad" aparece en el login.
-  Vencimientos ... AUTH_PASSWORD_RESET_EXPIRE=30 (minutos).
-                   users.pending_email_expires_at = 1 hora.
-  Entorno local .. php artisan serve (http://localhost:8000).
-                   PHP 8.4.0 vía Laravel Herd.
+  Correos ........ MAIL_MAILER=log en desarrollo.
+  Sesión ......... SESSION_DRIVER=database; SESSION_LIFETIME=480.
+                   Expiración efectiva: 15 minutos vía middleware 'sesion.inactividad'.
 
 DEPENDENCIAS COMPOSER (2026-10-22):
-  Actuales (producción):
-    · laravel/framework
-    · laravel/tinker
-    · (resto del scaffold estándar)
-  Pendientes de instalar (2FA, decisión #67):
-    · pragmarx/google2fa
-    · bacon/bacon-qr-code
-  Para producción con S3/R2 (foto de perfil, adjuntos, decisión #70):
-    · league/flysystem-aws-s3-v3 (compatible con S3 y R2)
+  Actuales: laravel/framework, laravel/tinker.
+  Pendientes de instalar (2FA): pragmarx/google2fa, bacon/bacon-qr-code.
+  Para producción con S3/R2: league/flysystem-aws-s3-v3.
 
 CABECERAS HTTP DE SEGURIDAD (2026-10-22):
-  Middleware App\Http\Middleware\SecurityHeaders (registrado en
-  bootstrap/app.php). Aplica:
-    · X-Frame-Options: DENY
-    · X-Content-Type-Options: nosniff
-    · Referrer-Policy: strict-origin-when-cross-origin
-    · Permissions-Policy: camera=(), microphone=(), geolocation=()
-    · X-Permitted-Cross-Domain-Policies: none
-    · Content-Security-Policy: default-src 'self'; script-src 'self'
-      'unsafe-inline'; style-src 'self' 'unsafe-inline'
-      https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com
-      data:; img-src 'self' data: https:; connect-src 'self';
-      form-action 'self'; frame-ancestors 'none'; base-uri 'self';
-      object-src 'none' [+ upgrade-insecure-requests si HTTPS]
-    · Strict-Transport-Security: max-age=31536000; includeSubDomains
-      (solo producción + HTTPS)
-  Nota: img-src 'self' data: https: cubre /storage/... (relativa, 'self'),
-  data: URIs y cualquier HTTPS (S3/R2/CDN). No requiere cambios al migrar a
-  producción.
+  Middleware App\Http\Middleware\SecurityHeaders (registrado en bootstrap/app.php).
+  Aplica: X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy, CSP, HSTS.
 
 ALMACENAMIENTO DE ARCHIVOS (avatares, adjuntos futuros):
   Disk Laravel .... 'public' (config/filesystems.php).
   Ruta física ..... storage/app/public/avatares/ (por defecto).
   URL pública ..... /storage/avatares/xxx.jpg (symlink en dev).
   Setup dev ....... php artisan storage:link.
-                    Windows: si falla, mklink /J public\storage
-                    storage\app\public.
-  Configuración ... APP_URL debe coincidir con el host que se usa en el
-                    navegador (localhost o 127.0.0.1). El accessor
-                    avatar_url devuelve URL RELATIVA para evitar CSP + host
-                    mismatch.
-  Producción ...... Ver §17. Opciones: (a) symlink local en VPS, (b) S3/R2
-                    con league/flysystem-aws-s3-v3. El código del controller
-                    NO cambia (usa Storage::disk('public') como abstracción).
-  CSP ............. img-src 'self' data: https: ya cubre S3/R2 vía HTTPS.
+  Producción ...... (a) symlink local en VPS, (b) S3/R2 con league/flysystem-aws-s3-v3.
 
 ----------------------------------------------------------------------
 4. ROLES (3) Y QUÉ PUEDE HACER CADA UNO
 ----------------------------------------------------------------------
-  estandar ........ gastos (index, create, store, update, destroy, edit),
-                    categorías (con ícono elegible), gastos fijos,
-                    notificaciones, simulador, informes, panel, ajustes
-                    (perfil con ingreso mensual, tipo-cuenta, eliminar cuenta,
-                    cambio de correo, FOTO DE PERFIL) y METAS INDIVIDUALES.
-                    NO entra a administración.
+  estandar ........ gastos, categorías, gastos fijos, notificaciones, simulador,
+                    informes, panel, ajustes y METAS INDIVIDUALES.
+                    [v4] Puede registrar INGRESOS ADICIONALES.
   familiar ........ todo lo del estándar + metas COMPARTIDAS y puede ACEPTAR
                     invitaciones a metas compartidas.
-  administrador ... SOLO administración. En Ajustes, únicamente `perfil`
-                    (nombre, correo, contraseña, FOTO DE PERFIL) y
-                    `confirmar-correo`.
-                    NO tiene ingreso mensual: el campo no se muestra y la regla
-                    prohibitedIf lo rechaza si llega por POST.
-                    NO puede cambiar tipo de cuenta ni eliminar su cuenta desde
-                    Ajustes (solo desde /admin/usuarios si hay otro admin).
-                    NUNCA ve montos ni datos financieros de nadie.
-                    Recibe 403 en gastos, créditos, metas, informes y panel.
-                    Puede elegir el ícono de cada categoría del sistema desde
-                    /admin/categorias.
-                    Puede ELIMINAR categorías del sistema SOLO si no tienen
-                    gastos ni gastos fijos (COUNT = 0). Requiere re-auth.
-                    Puede cambiar su FOTO DE PERFIL como cualquier usuario.
-                    Accede a /admin/panel (dashboard), /admin/usuarios,
-                    /admin/categorias, /admin/estadisticas y /admin/auditoria.
-Estado de cuenta: users.activo (booleano).
-"rol" y "activo" NO son asignables en masa.
-Ocultar un enlace del menú NO protege: middleware + Policies.
-Cambio de tipo de cuenta: Ajustes > Tipo de cuenta, vía ServicioCuentas::cambiarTipo.
-No cierra la sesión. Regla: estandar -> familiar siempre; familiar -> estandar se
-bloquea con metas compartidas activas. Cambio de rol por admin:
-ServicioCuentas::cambiarRol.
-Cambio de correo: Ajustes > Perfil, requiere contraseña actual y verificación por
-enlace al NUEVO correo. Cierra la sesión al confirmar.
-
-Efecto visual del rol:
-  Estándar → botones/avatar/ítems activos/logo/favicon en primary (verde).
-  Familiar → esos mismos elementos en tertiary (morado).
-  Administrador → esos mismos elementos en la familia --admin-* (azul Core Blue).
-  El cambio se aplica en el siguiente render. El favicon se regenera vía JS.
-  Los correos también respetan el tinte del rol (vía PHP).
-  Los iconos de categoría usan colores por BLOQUE 50/30/20, no por rol:
-  necesidades (--need, azul), discrecionales (--want, morado), ahorro (--save, verde).
+                    [v4] Puede registrar INGRESOS ADICIONALES.
+  administrador ... SOLO administración. En Ajustes, únicamente `perfil` y
+                    `confirmar-correo`. NO tiene ingreso mensual ni ingresos
+                    adicionales (recibe 403). NUNCA ve montos ni datos financieros.
+                    Puede eliminar categorías del sistema SOLO si no tienen gastos.
 
 RE-AUTENTICACIÓN:
   El admin debe ingresar su contraseña actual para:
     · Eliminar un usuario (EliminarUsuarioRequest).
-    · Activar / desactivar una categoría del sistema
-      (EliminarCategoriaSistemaRequest).
+    · Activar / desactivar una categoría del sistema.
     · Eliminar una categoría del sistema (EliminarCategoriaSistemaRequest).
-  Motivo: si el admin deja la sesión abierta, un tercero no puede ejecutar
-  acciones destructivas sin conocer la contraseña.
 
 ----------------------------------------------------------------------
 5. ESTRUCTURA DE CARPETAS
@@ -562,266 +265,177 @@ RE-AUTENTICACIÓN:
   (R) = ya existe · (F) = falta crearlo durante el desarrollo
 
   app/
-    Http/Controllers/ ........ (R) Auth/{RegistroController, LoginController,
-                               PasswordResetController}, MetaController,
-                               AporteMetaController, InvitacionMetaController,
+    Http/Controllers/ ........ (R) Auth/*, MetaController, AporteMetaController,
                                SimulacionCreditoController, AjustesController,
                                GastoFijoController, InformeController,
                                NotificacionController, DashboardController,
-                               CategoriaController,
+                               CategoriaController, GastoController, SitemapController,
+                               IngresoController [NUEVO v4],
                                Admin/{PanelController, UsuarioController,
                                CategoriaSistemaController, EstadisticaController,
                                AuditoriaController}
-    Http/Middleware/ ......... (R) CuentaActiva, RolRequerido,
-                               ExpirarSesionPorInactividad, SecurityHeaders.
+    Http/Middleware/ ......... (R) CuentaActiva, RolRequerido, ExpirarSesion, SecurityHeaders.
     Http/Requests/ ........... (R) Auth/*, Metas/*, Admin/*, Categorias/*,
-                               UpdatePerfilRequest,
-                               Admin/EliminarUsuarioRequest,
-                               Admin/EliminarCategoriaSistemaRequest.
-    Notifications/ ........... (R) RestablecerContrasena, ConfirmarCambioCorreo,
-                               AlertaSeguridad.
+                               UpdatePerfilRequest, UpdateIngresoBaseRequest [v4].
+    Notifications/ ........... (R) RestablecerContrasena, ConfirmarCambioCorreo, AlertaSeguridad.
     Models/ .................. (R) User, Categoria, Gasto, GastoFijo, PagoGastoFijo,
                                SimulacionCredito, Informe, DetalleInforme, Meta,
-                               ParticipacionMeta, AporteMeta, Notificacion,
-                               Auditoria.
-    Policies/ ................ (R) PoliticaDeDueno (base), GastoPolicy, GastoFijoPolicy,
+                               ParticipacionMeta, AporteMeta, Notificacion, Auditoria.
+                               Ingreso [NUEVO v4].
+    Policies/ ................ (R) PoliticaDeDueno, GastoPolicy, GastoFijoPolicy,
                                SimulacionCreditoPolicy, NotificacionPolicy,
                                InformePolicy, CategoriaPolicy, MetaPolicy,
-                               ParticipacionMetaPolicy, AporteMetaPolicy
-    Models/Concerns/ ......... (R) PerteneceAUsuario (scope delUsuario)
-    Providers/AppServiceProvider.php ... (R) View Composer $notificacionesPendientes
+                               ParticipacionMetaPolicy, AporteMetaPolicy, IngresoPolicy [v4].
     Services/ ................ (R) CalculadoraCredito, ServicioMetas, ServicioCuentas,
                                ServicioGastosFijos, ServicioNotificaciones,
-                               GeneradorInforme, Auditoria, ServicioGastosHormiga.
-    Console/ ................. (R) Commands/GenerarAlertasGastosFijos.php
+                               GeneradorInforme, Auditoria, ServicioGastosHormiga,
+                               ServicioIngresos [NUEVO v4].
+    Console/ ................. (R) Commands/GenerarAlertasGastosFijos.php,
+                               Commands/GuardarInformesMensuales.php,
+                               Commands/NotificarInformesMensualesDisponibles.php.
   bootstrap/app.php .......... (R) alias 'cuenta.activa', 'rol', 'sesion.inactividad'.
-                               SecurityHeaders::class appended a todos los requests.
-                               redirectUsersTo → admin.panel si admin, panel si no.
-  database/migrations|seeders|factories ... (R) J2 + migración #23 de J7 +
-                               migraciones 2026_10_17_100000, 2026_10_17_120000 +
-                               migración 2026_10_20_155857 (categorias.icono) +
-                               migración 2026_10_22_000000_crear_auditorias_table +
-                               migración 2026_10_22_000001_agregar_login_ip_a_users_table +
-                               migración 2026_10_22_100000_agregar_foto_perfil_a_users_table.
-                               (PENDIENTE J9.2: migración 2026_10_22_000002
-                                con two_factor_secret y two_factor_confirmed_at).
+  database/migrations/ ....... (R) 2026_11_18_000000_create_ingresos_table.php [v4],
+                               2026_11_18_000001_add_ingresos_adicionales_to_informes_table.php [v4].
   routes/
-    web.php .................. (R) ÍNDICE. Grupos A-C y E.
-                               Middleware del bloque privado:
-                               ['sesion.inactividad', 'auth', 'cuenta.activa'].
-                               Route::fallback() al final del bloque privado.
-    modulos/ ................. (R) un archivo por módulo.
-    console.php .............. (R) Schedule::command('alertas:gastos-fijos')
-                               ->dailyAt('07:00')
+    web.php .................. (R) ÍNDICE + robots.txt + sitemap.xml + Grupos A-C y E.
+    modulos/ ................. (R) publico, auth, ajustes, panel, gastos, gastos-fijos,
+                               notificaciones, creditos, informes, metas, admin.
   resources/views/
-    errors/ .................. (R) 403.blade.php, 404.blade.php (personalizadas).
-    layouts/ ................. (R) base, publico, app, admin
-    components/ .............. (R) header, footer, sidebar, sidebar-admin, topbar,
-                               toast, logo, categoria-icono, user-avatar,
-                               onboarding-tour.
-    emails/ .................. (R) confirmar-cambio-correo.blade.php,
-                               restablecer-contrasena.blade.php,
-                               alerta-seguridad.blade.php.
-    publico/ ................. (R) landing, crear-usuario, iniciar-sesion,
-                               recuperar-contrasena, restablecer-contrasena,
-                               politica-de-privacidad, terminos-y-condiciones.
-                               (PENDIENTE J9.2: verificar-2fa.blade.php).
+    components/ .............. (R) header, footer, sidebar, topbar, toast, logo,
+                               categoria-icono, user-avatar, onboarding-tour, auth-background.
+                               barra-filtros.blade.php [NUEVO v4].
     app/ ..................... (R) dashboard, gastos/, categorias/, gastos-fijos/,
-                               notificaciones/, creditos/, informes/, metas/,
-                               ajustes/. (PENDIENTE J9.2: ajustes/seguridad.blade.php
-                               y ajustes/seguridad-2fa-setup.blade.php).
-    admin/ ................... (R) panel, usuarios, categorias, estadisticas,
-                               auditoria.
-  public/css ................. (R) style.css, theme.css, transiciones.css,
-                               menu-usuario.css, onboarding.css + un CSS por
-                               pantalla.
-  public/js .................. (R) shell.js, theme.js, transiciones.js,
-                               simulador-de-creditos.js, crear-usuario.js,
-                               onboarding.js.
-  public/img ................. (F) vacía; el logo ya no es una imagen (es SVG).
-  public/storage/ ............ (R) symlink → storage/app/public. No versionado.
-                               Creado con `php artisan storage:link`.
-  storage/app/public/avatares (R) fotos de perfil. No versionado.
-  docs/backend/ .............. SOLO documentación.
-  docs/juan/ ................. (R) J9_Checklist_Previo.txt, deploy.sh.
-  tests/ ..................... (R) tests/Feature/{BaseDeDatosTest, AuthTest,
-                               PermisosTest, AislamientoTest, MetasTest, AjustesTest,
-                               CalculadoraCreditoTest, GastosFijosTest, InformesTest,
-                               AlertasTest, EliminarCuentaTest, GastoFijoControllerTest,
-                               DashboardTest, NotificacionesTest}
-                               tests/Feature/Admin/{PanelTest, UsuariosTest,
-                               CategoriasSistemaTest, EstadisticasTest, AuditoriaTest}
-  README.md .................. (R) raíz.
-  DECISIONES.md .............. (R) raíz.
+                               notificaciones/, creditos/, informes/, metas/, ajustes/.
+    admin/ ................... (R) panel, usuarios, categorias, estadisticas, auditoria.
+  public/css ................. (R) style.css, theme.css, transiciones.css, menu-usuario.css,
+                               onboarding.css + un CSS por pantalla.
+                               dashboard-ingresos.css [v4], barra-filtros.css [v4].
+  public/js .................. (R) shell.js, theme.js, transiciones.js, simulador-de-creditos.js,
+                               crear-usuario.js, onboarding.js.
+  tests/ ..................... (R) tests/Feature/*, tests/Feature/Admin/*, tests/Unit/*.
+                               IngresoTest.php [v4], GastosFiltrosTest.php [v4].
 
-ARCHIVOS COMPARTIDOS (solo Juan; los demás piden cambios con tarjeta):
-  public/css/{style,theme,transiciones,menu-usuario,onboarding}.css ·
-  public/js/{shell,theme,transiciones,onboarding}.js ·
-  resources/views/layouts/* · resources/views/components/* ·
-  resources/views/errors/* · resources/views/emails/* ·
-  routes/web.php · routes/console.php · database/migrations/* ·
-  config/auth.php · config/filesystems.php · .env.example
+ARCHIVOS COMPARTIDOS (solo Juan): public/css/*, public/js/*, layouts/*, components/*,
+errors/*, emails/*, routes/*, migrations/*, config/*.
 
 ----------------------------------------------------------------------
 6. PANTALLAS: VISTA, CSS Y DUEÑO
 ----------------------------------------------------------------------
   Vista (resources/views/...)             CSS (public/css/...)                 Dueño
-  errors/403                              — (theme.css bloque 9)               Juan (J7)
-  errors/404                              — (theme.css bloque 9)               Juan (2026-10-19)
-  emails/confirmar-cambio-correo          —                                    Juan (V4)
-  emails/restablecer-contrasena           —                                    Juan (J3)
-  emails/alerta-seguridad                 —                                    Juan (2026-10-22)
-  publico/landing                         landing-page                         Nikol N5
-  publico/politica-de-privacidad          politica-de-privacidad               Nikol N5
-  publico/terminos-y-condiciones          terminos-y-condiciones               Nikol N5
-  publico/iniciar-sesion                  iniciar-sesion                       Juan J3
-  publico/crear-usuario (+crear-usuario.js) crear-usuario                      Juan J3
-  publico/recuperar-contrasena            recuperar-contrasena                 Juan J3
-  publico/restablecer-contrasena          restablecer-contrasena               Juan J3
-  app/dashboard (+onboarding-tour)        dashboard-principal                  Juan J8
-                                          + onboarding.css                     (2026-10-22 v2)
-  app/gastos/index                        gastos                               Nikol N1
+  errors/403, 404                         — (theme.css bloque 9)               Juan
+  publico/landing, terminos, privacidad   landing-page, etc.                   Nikol N5
+  publico/iniciar-sesion, crear-usuario   iniciar-sesion, crear-usuario        Juan J3
+  publico/recuperar, restablecer          recuperar, restablecer               Juan J3
+  sitemap                                 — (inline XML)                       Juan (v3)
+  app/dashboard                           dashboard-principal + dashboard-ingresos  Juan J8 [v4]
+  app/gastos/index                        gastos (+ barra-filtros)             Nikol N1 [v4]
   app/categorias/index                    categorias                           Nikol N2
-  app/gastos-fijos/index                  gastos-fijos                         Nikol N3
-  app/notificaciones/index (+_icono)      notificaciones                       Nikol N4
-  app/creditos/simulador (+js)            simulador-de-creditos                Valeria V1
+  app/gastos-fijos/index                  gastos-fijos (+ barra-filtros)       Nikol N3 [v4]
+  app/notificaciones/index                notificaciones                       Nikol N4
+  app/creditos/simulador                  simulador-de-creditos                Valeria V1
   app/creditos/historial                  historial-simulaciones               Valeria V2
-  app/informes/actual                     informes-50-30-20                    Valeria V3
+  app/informes/actual                     informes-50-30-20                    Valeria V3 [v4]
   app/informes/historial                  informes-historial                   Valeria V3
-  app/ajustes/perfil (+onboarding-tour)   ajustes                              Valeria V4
-                                          + onboarding.css                     (2026-10-22 v2)
-  app/ajustes/{tipo-cuenta,eliminar-cuenta,_tabs}  ajustes                     Valeria V4
-  app/metas/index                         metas-compartidas                    Juan J5
-  app/metas/invitaciones                  invitaciones-metas                   Juan J5
-  app/metas/show                          detalle-meta                         Juan J5
-  admin/panel (+onboarding-tour)          admin-estadisticas (reutilizable)    Juan (2026-10-21)
-                                          + onboarding.css                     (2026-10-22 v2)
-  admin/usuarios                          admin-usuarios                       Juan J7
-  admin/categorias                        admin-categorias                     Juan J7
-                                          (+botón Eliminar)                    (2026-10-22 v2)
-  admin/estadisticas                      admin-estadisticas                   Juan J7
-  admin/auditoria                         admin-usuarios (reutilizable)        Juan (2026-10-22)
-
-Componentes compartidos:
-  header.blade.php ................. header público + <x-logo />.
-  topbar.blade.php ................. barra superior con .topbar-acciones,
-                                     avatar <x-user-avatar>, botón hamburguesa
-                                     (data-tour="menu-movil").
-  sidebar.blade.php ................ menú lateral privado + <x-logo /> +
-                                     data-tour="menu-lateral".
-  sidebar-admin.blade.php .......... menú lateral de administración + <x-logo />
-                                     + ítems Panel, Usuarios, Categorías,
-                                     Estadísticas, Auditoría +
-                                     data-tour="sidebar-admin".
-  toast.blade.php .................. mensajes flash "exito".
-  logo.blade.php ................... SVG del logo, adapta a tema y rol.
-  categoria-icono.blade.php ........ SVG por categoría.
-  user-avatar.blade.php ............ Avatar circular con foto o fallback a
-                                     iniciales. [NUEVO 2026-10-22 v2]
-  onboarding-tour.blade.php ........ Componente del tour. Carga CSS/JS y
-                                     opcionalmente autoarranca. [NUEVO]
+  app/ajustes/perfil                      ajustes                              Valeria V4
+  app/metas/index, show                   metas-compartidas, detalle-meta      Juan J5
+  admin/panel, usuarios, categorias       admin-estadisticas, etc.             Juan J7
 
 ----------------------------------------------------------------------
 7. RUTAS: URL Y NOMBRES DEFINITIVOS, NO SE CAMBIAN
 ----------------------------------------------------------------------
-Fuente de verdad: docs/backend/00-rutas.php.
-Conteo real (2026-10-22 v2): 11 (A) + 9 (B) + 37 (C) + 0 (D) + 12 (E) = 69 rutas
-+ Route::fallback() (sin nombre) = 70 mostradas por
-`php artisan route:list --except-vendor`.
 Middleware del bloque privado: ['sesion.inactividad', 'auth', 'cuenta.activa'].
 Los subgrupos (B financiero, C, E) añaden 'rol:...' encima.
+NOTA: logout (POST /cerrar-sesion) está SOLO con 'auth'.
 
-  GRUPO A  PUBLICAS .............. sin sesion (login/registro/recuperar con 'guest')
-  ----------------------------------------------------------------------------------------------------------------------
-  GET    /                                                inicio
-  GET    /politica-de-privacidad                          politica
-  GET    /terminos                                        terminos
-  GET    /iniciar-sesion                                  login
-  POST   /iniciar-sesion                                  login.entrar
-  GET    /crear-usuario                                   registro
-  POST   /crear-usuario                                   registro.guardar               (throttle:5,1)
-  GET    /recuperar-contrasena                            password.request
-  POST   /recuperar-contrasena                            password.email                 (throttle:5,1)
-  GET    /restablecer-contrasena/{token}                  password.reset
-  POST   /restablecer-contrasena                          password.update                (throttle:5,1)
+PREVIO / SEO (fuera de grupos, en routes/web.php)
+GET    /robots.txt                                      robots              (closure, sin middleware)
+GET    /sitemap.xml                                     sitemap             SitemapController@index
 
-  GRUPO B  CON SESION ............ sesion.inactividad + auth + cuenta.activa
-  ----------------------------------------------------------------------------------------------------------------------
-  POST   /cerrar-sesion                                   logout
-  GET    /ajustes/perfil                                  ajustes.perfil                 (HECHO - V4)
-  PUT    /ajustes/perfil                                  ajustes.perfil.update          (HECHO - V4)
-  GET    /ajustes/confirmar-correo/{token}                ajustes.confirmar-correo       (HECHO - V4)
-  POST   /ajustes/confirmar-correo/reenviar               ajustes.confirmar-correo.reenviar (HECHO - V4) (throttle:1,1)
+GRUPO A  PÚBLICAS (sin sesion, login/registro con 'guest')
+GET    /                                                inicio
+GET    /iniciar-sesion                                  login
+POST   /iniciar-sesion                                  login.entrar
+GET    /crear-usuario                                   registro
+POST   /crear-usuario                                   registro.guardar               (throttle:5,1)
+GET    /recuperar-contrasena                            password.request
+POST   /recuperar-contrasena                            password.email                 (throttle:5,1)
+GET    /restablecer-contrasena/{token}                  password.reset
+POST   /restablecer-contrasena                          password.update                (throttle:5,1)
 
-  GRUPO B FINANCIERO ............. auth + cuenta.activa + rol:estandar,familiar
-  ----------------------------------------------------------------------------------------------------------------------
-  GET    /ajustes/tipo-cuenta                             ajustes.tipo-cuenta            (HECHO - V4)
-  PUT    /ajustes/tipo-cuenta                             ajustes.tipo-cuenta.update     (HECHO - V4)
-  GET    /ajustes/eliminar-cuenta                         ajustes.eliminar-cuenta        (HECHO - V4)
-  DELETE /ajustes/eliminar-cuenta                         ajustes.eliminar-cuenta.destroy (HECHO - V4)
+GRUPO B  CON SESION (sesion.inactividad + auth + cuenta.activa)
+POST   /cerrar-sesion                                   logout
+GET    /ajustes/perfil                                  ajustes.perfil
+PUT    /ajustes/perfil                                  ajustes.perfil.update
+GET    /ajustes/confirmar-correo/{token}                ajustes.confirmar-correo
+POST   /ajustes/confirmar-correo/reenviar               ajustes.confirmar-correo.reenviar (throttle:1,1)
 
-  GRUPO C  ESTANDAR Y FAMILIAR ... auth + cuenta.activa + rol:estandar,familiar
-  ----------------------------------------------------------------------------------------------------------------------
-  GET    /panel                                           panel                          (HECHO)
-  GET    /gastos                                          gastos.index                   (HECHO)
-  GET    /gastos/nuevo                                    gastos.create                  (HECHO)
-  POST   /gastos                                          gastos.store                   (HECHO)
-  PUT    /gastos/{gasto}                                  gastos.update                  (HECHO)
-  DELETE /gastos/{gasto}                                  gastos.destroy                 (HECHO)
-  GET    /gastos/{gasto}/editar                           gastos.edit                    (HECHO)
-  GET    /categorias                                      categorias.index               (HECHO)
-  POST   /categorias                                      categorias.store               (HECHO)
-  PUT    /categorias/{categoria}                          categorias.update              (HECHO)
-  DELETE /categorias/{categoria}                          categorias.destroy             (HECHO)
-  GET    /gastos-fijos                                    gastos-fijos.index             (HECHO)
-  POST   /gastos-fijos                                    gastos-fijos.store             (HECHO)
-  PUT    /gastos-fijos/{gastoFijo}                        gastos-fijos.update            (HECHO)
-  DELETE /gastos-fijos/{gastoFijo}                        gastos-fijos.destroy           (HECHO)
-  POST   /gastos-fijos/{gastoFijo}/pagar                  gastos-fijos.pagar             (HECHO)
-  GET    /notificaciones                                  notificaciones.index           (HECHO)
-  POST   /notificaciones/leer                             notificaciones.leer            (HECHO)
-  POST   /notificaciones/leer-todas                       notificaciones.leerTodas       (HECHO)
-  GET    /creditos/simulador                              creditos.simulador             (HECHO)
-  POST   /creditos                                        creditos.guardar               (HECHO)
-  GET    /creditos/historial                              creditos.historial             (HECHO)
-  DELETE /creditos/{simulacion}                           creditos.eliminar              (HECHO)
-  GET    /informes                                        informes.actual                (HECHO)
-  POST   /informes/guardar                                informes.guardar               (HECHO)
-  GET    /informes/historial                              informes.historial             (HECHO)
-  GET    /informes/historial/{id}                         informes.ver                   (HECHO)
-  GET    /informes/exportar/word                          informes.exportar.word         (HECHO)
-  GET    /informes/historico/{id}/word                    informes.historico.word        (HECHO)
-  GET    /metas                                           metas.index                    (HECHO)
-  POST   /metas                                           metas.store                    (HECHO)
-  GET    /metas/invitaciones                              metas.invitaciones             (HECHO)
-  POST   /metas/invitaciones/{participacion}/aceptar      metas.aceptar                  (HECHO)
-  POST   /metas/invitaciones/{participacion}/rechazar     metas.rechazar                 (HECHO)
-  GET    /metas/{meta}                                    metas.show                     (HECHO)
-  POST   /metas/{meta}/invitar                            metas.invitar                  (HECHO)
-  POST   /metas/{meta}/aportes                            metas.aportes                  (HECHO)
-  POST   /metas/{meta}/finalizar                          metas.finalizar                (HECHO)
-  POST   /metas/{meta}/abandonar                          metas.abandonar                (HECHO)
+GRUPO B FINANCIERO (auth + cuenta.activa + rol:estandar,familiar)
+GET    /ajustes/tipo-cuenta                             ajustes.tipo-cuenta
+PUT    /ajustes/tipo-cuenta                             ajustes.tipo-cuenta.update
+GET    /ajustes/eliminar-cuenta                         ajustes.eliminar-cuenta
+DELETE /ajustes/eliminar-cuenta                         ajustes.eliminar-cuenta.destroy
 
-  GRUPO E  SOLO ADMINISTRADOR .... auth + cuenta.activa + rol:administrador ; prefijo /admin
-  ----------------------------------------------------------------------------------------------------------------------
-  GET    /admin/panel                                     admin.panel                    (HECHO - 2026-10-21)
-  GET    /admin/usuarios                                  admin.usuarios                 (HECHO - J7)
-  PUT    /admin/usuarios/{usuario}/rol                    admin.usuarios.rol             (HECHO - J7) (throttle:30,1)
-  PUT    /admin/usuarios/{usuario}/estado                 admin.usuarios.estado          (HECHO - J7)
-  DELETE /admin/usuarios/{usuario}                        admin.usuarios.destroy         (HECHO - J7) (reauth: password)
-  GET    /admin/categorias                                admin.categorias               (HECHO - J7)
-  POST   /admin/categorias                                admin.categorias.store         (HECHO - J7)
-  PUT    /admin/categorias/{categoria}                    admin.categorias.update        (HECHO - J7)
-  PATCH  /admin/categorias/{categoria}/desactivar         admin.categorias.desactivar    (HECHO - J7) (reauth: password)
-  DELETE /admin/categorias/{categoria}                    admin.categorias.destroy       (HECHO - 2026-10-22 v2)
-                                                                                          (throttle:30,1) (reauth: password) [NUEVO]
-  GET    /admin/estadisticas                              admin.estadisticas             (HECHO - J7)
-  GET    /admin/auditoria                                 admin.auditoria                (HECHO - 2026-10-22)
+GRUPO C  ESTANDAR Y FAMILIAR (auth + cuenta.activa + rol:estandar,familiar)
+GET    /panel                                           panel
+PUT    /panel/ingreso-base                              panel.ingreso-base.update      [NUEVO v4]
+POST   /panel/ingresos                                  ingresos.store                 [NUEVO v4]
+PUT    /panel/ingresos/{ingreso}                        ingresos.update                [NUEVO v4]
+DELETE /panel/ingresos/{ingreso}                        ingresos.destroy               [NUEVO v4]
 
-  FALLBACK ....................... sin middleware (web)
-  ----------------------------------------------------------------------------------------------------------------------
-  *      /{cualquier url}                                 (sin nombre)           -> errors.404
+GET    /gastos                                          gastos.index
+GET    /gastos/nuevo                                    gastos.create
+POST   /gastos                                          gastos.store
+PUT    /gastos/{gasto}                                  gastos.update
+DELETE /gastos/{gasto}                                  gastos.destroy
+GET    /gastos/{gasto}/editar                           gastos.edit
+GET    /categorias                                      categorias.index
+POST   /categorias                                      categorias.store
+PUT    /categorias/{categoria}                          categorias.update
+DELETE /categorias/{categoria}                          categorias.destroy
+GET    /gastos-fijos                                    gastos-fijos.index
+POST   /gastos-fijos                                    gastos-fijos.store
+PUT    /gastos-fijos/{gastoFijo}                        gastos-fijos.update
+DELETE /gastos-fijos/{gastoFijo}                        gastos-fijos.destroy
+POST   /gastos-fijos/{gastoFijo}/pagar                  gastos-fijos.pagar
+GET    /notificaciones                                  notificaciones.index
+POST   /notificaciones/leer                             notificaciones.leer
+POST   /notificaciones/leer-todas                       notificaciones.leerTodas
+GET    /creditos/simulador                              creditos.simulador
+POST   /creditos                                        creditos.guardar
+GET    /creditos/historial                              creditos.historial
+DELETE /creditos/{simulacion}                           creditos.eliminar
+GET    /informes                                        informes.actual
+POST   /informes/guardar                                informes.guardar
+GET    /informes/historial                              informes.historial
+GET    /informes/historial/{id}                         informes.ver
+GET    /informes/exportar/csv                           informes.exportar.csv
+GET    /informes/exportar/word                          informes.exportar.word
+GET    /informes/historial/{id}/exportar/csv            informes.historico.csv
+GET    /informes/historial/{id}/exportar/word           informes.historico.word
+GET    /metas                                           metas.index
+POST   /metas                                           metas.store
+GET    /metas/invitaciones                              metas.invitaciones
+POST   /metas/invitaciones/{participacion}/aceptar      metas.aceptar
+POST   /metas/invitaciones/{participacion}/rechazar     metas.rechazar
+GET    /metas/{meta}                                    metas.show
+POST   /metas/{meta}/invitar                            metas.invitar
+POST   /metas/{meta}/aportes                            metas.aportes
+POST   /metas/{meta}/finalizar                          metas.finalizar
+POST   /metas/{meta}/abandonar                          metas.abandonar
 
+GRUPO E  SOLO ADMINISTRADOR (prefijo /admin)
+GET    /admin/panel                                     admin.panel
+GET    /admin/usuarios                                  admin.usuarios
+PUT    /admin/usuarios/{usuario}/rol                    admin.usuarios.rol             (throttle:30,1)
+PUT    /admin/usuarios/{usuario}/estado                 admin.usuarios.estado
+DELETE /admin/usuarios/{usuario}                        admin.usuarios.destroy         (reauth: password)
+GET    /admin/categorias                                admin.categorias
+POST   /admin/categorias                                admin.categorias.store
+PUT    /admin/categorias/{categoria}                    admin.categorias.update
+PATCH  /admin/categorias/{categoria}/desactivar         admin.categorias.desactivar    (reauth: password)
+DELETE /admin/categorias/{categoria}                    admin.categorias.destroy       (throttle:30,1) (reauth: password)
+GET    /admin/estadisticas                              admin.estadisticas
+GET    /admin/auditoria                                 admin.auditoria
 ----------------------------------------------------------------------
 8. CÓMO PASAR UNA RUTA DE MAQUETA A REAL
 ----------------------------------------------------------------------
@@ -862,6 +476,13 @@ porcentajes del informe. Nombres en español salvo users.
                             la BD (ver §17).
                           · PENDIENTE J9.2: two_factor_secret (text, nullable),
                             two_factor_confirmed_at (timestamp, nullable).
+                            
+  ingresos [NUEVO v4] ... id, user_id (FK), monto (BigInt), fecha (Date), 
+                          descripcion (String 150, nullable), fuente (String 50, nullable), 
+                          timestamps. 
+                          · Sin categoría (decisión #75). 
+                          · user_id tiene cascadeOnDelete.
+
   categorias ............ id, user_id (NULL = del sistema), nombre (50),
                           bloque (necesidades|discrecionales|ahorro),
                           peso_recomendado (nullable, entero),
@@ -877,11 +498,16 @@ porcentajes del informe. Nombres en español salvo users.
                           · único (gasto_fijo_id, periodo)
   simulaciones_credito .. id, user_id, nombre, monto, tasa_mensual, plazo_meses,
                           cuota, total_pagar, intereses
-  informes .............. id, user_id, anio, mes, ingreso, total_gastado
+  informes .............. id, user_id, anio, mes, ingreso (BigInt), 
+                          ingresos_adicionales (BigInt, default 0) [NUEVO v4], 
+                          total_gastado, timestamps
                           · único (user_id, anio, mes)
+                          · 'ingreso' guarda el total (base + adicionales).
+                          · 'ingresos_adicionales' guarda solo la porción extra.
   detalles_informe ...... id, informe_id, categoria_id, categoria_nombre, bloque,
                           monto_gastado, porcentaje_real, porcentaje_recomendado,
                           excede
+                          · sin created_at/updated_at ($timestamps = false).
   metas ................. id, creador_id, nombre, monto_objetivo, fecha_limite,
                           estado, compartida
   participaciones_meta .. id, meta_id, user_id, estado_invitacion, fecha_union
@@ -900,31 +526,60 @@ porcentajes del informe. Nombres en español salvo users.
                             elimina el admin que hizo la acción.
                           · modelo_id sin FK: histórico sobrevive al borrado.
 
-Tipos de notificación: por_vencer, vencido, invitacion_meta,
-invitacion_meta_requiere_familiar, respuesta_meta, meta_finalizada, meta_abandonada.
+Tipos de notificación (ServicioNotificaciones::TIPO_*)  [NUEVO v3]:
+  por_vencer, vencido, invitacion_meta,
+  invitacion_meta_requiere_familiar, respuesta_meta,
+  meta_finalizada, meta_abandonada, informe_disponible.
 
-Eventos de AlertaSeguridad: password.changed, email.changed,
-account.suspended, login.new_ip, login.blocked.
+Estados de notificación (ServicioNotificaciones::ESTADO_*):
+  pendiente, leida, cancelada.
 
-Ayudas útiles: Categoria::BLOQUES, Categoria::ICONOS, Categoria::activas(),
-  Categoria::esDelSistema(), Categoria::iconoResuelto(),
-  Gasto::delUsuario($id), Gasto::delPeriodo($anio, $mes),
-  Meta::totalConjunto(),
-  Meta::aportesDelUsuario($id, $desde, $hasta),
-  Categoria::gastosFijos(),
-  Auditoria::registrar($accion, $modelo, $modeloId, $antes, $despues),
-  User::esIpNueva($ip), User::registrarLogin($ip, $ua), User::rutaPanel(),
-  User::avatar_url (accessor).
+Eventos de AlertaSeguridad:
+  password.changed, email.changed, account.suspended,
+  login.new_ip, login.blocked.
+
+Ayudas útiles:
+  Categoria::BLOQUES
+  Categoria::ICONOS
+  Categoria::activas()  ·  Categoria::esDelSistema()  ·  Categoria::iconoResuelto()
+  Gasto::delUsuario($id)  ·  Gasto::delPeriodo($anio, $mes)
+  Ingreso::delUsuario($id) · Ingreso::delPeriodo($anio, $mes)  [NUEVO v4]
+  Meta::delParticipante($id)  ·  Meta::totalConjunto()  ·  Meta::porcentaje()
+  Meta::objetivoAlcanzado()
+  Meta::aportesDelUsuario($id, $desde = null, $hasta = null)
+  Meta::esCompartida()  (default true si el atributo no está cargado)
+  Categoria::gastosFijos()
+  Auditoria::registrar($accion, $modelo, $modeloId, $antes, $despues)  (estático)
+  User::esIpNueva($ip)
+  User::registrarLogin($ip, $ua)  ·  User::rutaPanel()
+  User::avatar_url  (accessor)
+
 Alcance "del usuario actual": Modelo::delUsuario(auth()->id()) en listados y
   totales; para un registro puntual, $this->authorize('view|update|delete',
   $registro).
-El modelo Gasto tiene casts: fecha => date, monto => integer.
-El modelo User tiene casts: pending_email_expires_at => datetime,
-  last_login_at => datetime.
-El modelo Auditoria tiene casts: antes => array, despues => array.
-pending_email, email_token, pending_email_expires_at, last_login_ip y
-two_factor_secret están en $hidden y NO en $fillable.
-foto_perfil SÍ está en $fillable (se asigna desde el controller validado).
+
+Casts:
+  Gasto: fecha => date, monto => integer.
+  Ingreso: fecha => date, monto => integer. [NUEVO v4]
+  User: password => hashed, activo => boolean, ingreso_mensual => integer,
+        consentimiento_datos_at => datetime, pending_email_expires_at => datetime,
+        last_login_at => datetime.
+  Auditoria: antes => array, despues => array.
+  Meta: fecha_limite => date, compartida => boolean.
+  GastoFijo: activo => boolean, monto => integer.
+  PagoGastoFijo: fecha_vencimiento => date, fecha_pago => date.
+  AporteMeta: fecha => date, monto => integer.
+  Categoria: peso_recomendado => integer, activa => boolean.
+  DetalleInforme: excede => boolean. $timestamps = false.
+
+$hidden / $fillable:
+  User::$hidden: password, remember_token, email_token, pending_email,
+    pending_email_expires_at, last_login_ip.
+  User::$fillable: nombre, cedula, email, password, ingreso_mensual,
+    consentimiento_datos_at, foto_perfil.
+  Gasto::$fillable: user_id, categoria_id, monto, fecha, descripcion.
+  Ingreso::$fillable: user_id, monto, fecha, descripcion, fuente. [NUEVO v4]
+  Resto de modelos: $guarded = [] + $request->validated() en controladores.
 
 Regla #23 (ACTUALIZADA 2026-10-22 v2):
   - Categorías del sistema se desactivan.
@@ -934,18 +589,15 @@ Regla #23 (ACTUALIZADA 2026-10-22 v2):
     categoria.eliminar.
 
 Semillas:
-  CategoriaSeeder ..... 14 categorías del sistema con activa=true (siempre).
-                        icono = null (el componente cae al nombre mapeado).
-  UsuariosSeeder ...... solo local: estandar@test.com, familiar@test.com,
-                        admin@test.com (password "password").
-  DatosDePruebaSeeder . solo local: 20 gastos por usuario estándar y familiar.
+  CategoriaSeeder ..... 14 categorías del sistema con activa=true.
+  UsuariosSeeder ...... estandar@test.com, familiar@test.com, admin@test.com.
 Fábricas: UserFactory con familiar(), administrador(), inactivo(), sinIngreso();
   CategoriaFactory con delSistema().
 Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
   => cuota $499.241, total $11.981.784, intereses $1.981.784.
 
 ----------------------------------------------------------------------
-10. SERVICIOS Y CONTRATOS ENTRE MÓDULOS (C1-C19)
+10. SERVICIOS Y CONTRATOS ENTRE MÓDULOS (C1-C23)
 ----------------------------------------------------------------------
   C1  Consulta de gastos por periodo ... Nikol (N1, HECHO).
       Gasto::delPeriodo($anio, $mes). DashboardController lo usa.
@@ -957,8 +609,9 @@ Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
       Métodos: crear, contarPendientes, cancelarPorPago, cancelarPorGastoFijo,
       marcarLeida, marcarTodasLeidas. Constantes TIPO_* y ESTADO_*.
   C5  Pagos del periodo de gastos fijos  Nikol (N3, HECHO).
-      ServicioGastosFijos::generarPagosDelPeriodo, marcarVencidos,
-      pendientesDelPeriodo, proximosAVencer, vencidos, estaPagado, marcarPagado.
+      ServicioGastosFijos::fechaVencimiento, generarPagosDelPeriodo,
+      marcarVencidos, pendientesDelPeriodo, proximosAVencer, vencidos,
+      estaPagado, marcarPagado.
   C6  "Tiene metas activas" ............ Juan (J5, HECHO).
       ServicioMetas::tieneMetasActivas($usuario),
       tieneMetasCompartidasActivas($usuario),
@@ -989,93 +642,36 @@ Caso de referencia del simulador: $10.000.000, 1,5 % mensual, 24 meses
       NUNCA dentro de un loop: cada cambio genera 1 registro.
       Solo INSERT, la tabla es inmutable.
   C19 Notificaciones de seguridad ....... Juan (2026-10-22, HECHO).
-      App\Notifications\AlertaSeguridad (ShouldQueue).
+      App\Notifications\AlertaSeguridad (implements ShouldQueue).
       Eventos: password.changed, email.changed, account.suspended,
       login.new_ip, login.blocked.
       email.changed va al correo VIEJO.
       login.blocked solo si el correo existe en BD, máx 1 por hora.
+  C20 Onboarding tour ................... Juan (2026-10-22 v2, HECHO).
+      Motor public/js/onboarding.js. Componente <x-onboarding-tour />.
+      API: CCOnboarding.{start, autoStart, restart, reset, isDone, isMobile}.
+  C21 Foto de perfil .................... Juan (2026-10-22 v2, HECHO).
+      <x-user-avatar>. Accessor User::avatar_url. Storage::disk('public').
+  C22 Informes 50/30/20 ................. Valeria (V3, HECHO).  [NUEVO v3]
+      GeneradorInforme::generar (puro) + InformeController::calcularMes
+      (orquesta gastos + pagos fijos pagados + gastos hormiga inline).
+  C23 Ingresos Adicionales [NUEVO v4] ... Juan (2026-11-18, HECHO).
+      App\Services\ServicioIngresos.
+      Centraliza el cálculo del INGRESO TOTAL del mes.
+      Métodos:
+        - adicionalesDelMes($usuario, $fecha): suma ingresos extra.
+        - ingresoTotalDelMes($usuario, $fecha): base + extra.
+        - desgloseDelMes($usuario, $fecha): retorna array ['base', 'adicionales', 'total'].
+      Usado por DashboardController y InformeController.
 
-CONTRATO C7 (detalle)
-  cambiarTipo: estandar <-> familiar. Familiar -> estandar bloqueado con metas
-    compartidas activas. Solo estandar y familiar.
-  cambiarRol: cualquiera de los 3. Quitar admin se bloquea si es el último admin.
-  suspender / reactivar: activo=false/true. Bloquea si es el último admin.
-  eliminarCuenta: cancela metas compartidas, transfiere creador_id, borra la
-    foto de perfil del disco, borra en cascada, cierra sesión vaciando
-    remember_token antes de Auth::logout.
-  solicitarCambioCorreo / reenviarConfirmacionCorreo / confirmarCambioCorreo:
-    ver decisión #49.
-
-CONTRATO C12 (tinte visual)
-  Rol en <html data-account-type="...">. Elementos nuevos usan --accent-*.
-  "Peligro": --error o .btn-danger. 50/30/20: --need, --want, --save.
-
-CONTRATO C13 (transiciones)
-  transiciones.css/js se cargan en layouts/base.blade.php.
-
-CONTRATO C14 (comando diario de alertas)
-  php artisan alertas:gastos-fijos [--fecha=YYYY-MM-DD]. Idempotente por
-  (user_id, clave_unica). Clave = "{tipo}:{recurso_id}".
-
-CONTRATO C15 (logo y favicon)
-  <x-logo :alto="N" />. Tokens --logo-* en theme.css bloque 10.
-  window.CC.refreshIcons() para el favicon.
-
-CONTRATO C16 (correos de marca)
-  resources/views/emails/*. SVG inline por Content-ID. Tinte por rol en PHP.
-  Toda notificación nueva sigue este patrón.
-
-CONTRATO C17 (iconografía por categoría)
-  - Componente: <x-categoria-icono :categoria="$categoria" :size="20" />.
-  - También: <x-categoria-icono :nombre="..." :bloque="..." /> o
-    <x-categoria-icono :icono="'plane'" />.
-  - Prioridad: prop $icono → $categoria->icono (BD) → nombre mapeado
-    (solo si es del sistema) → bloque.
-  - Catálogo: Categoria::ICONOS (16 claves).
-  - Validación en StoreCategoriaRequest y StoreCategoriaSistemaRequest con
-    Rule::in(array_keys(Categoria::ICONOS)).
-
-CONTRATO C18 (auditoría)
-  - Servicio: App\Services\Auditoria::registrar(...).
-  - Parámetros: accion (string 50), modelo (string|null), modeloId (int|null),
-    antes (array|null), despues (array|null).
-  - Solo INSERT. La tabla es inmutable.
-  - Captura ANTES del cambio y lee el nuevo con fresh().
-  - En destroy: capturar $idBorrado y $rolBorrado antes de eliminar.
-  - Llamar como $this->auditoria->registrar(...) (instancia inyectada),
-    NUNCA Auditoria::registrar(...) (estático).
-
-CONTRATO C19 (notificaciones de seguridad)
-  - Notification: App\Notifications\AlertaSeguridad (implements ShouldQueue).
-  - Envolver en try/catch con Log::warning.
-  - Eventos: password.changed, email.changed (al correo VIEJO),
-    account.suspended, login.new_ip, login.blocked.
-
-CONTRATO C20 (onboarding tour) [NUEVO]
-  - Motor: public/js/onboarding.js + public/css/onboarding.css.
-  - Componente: <x-onboarding-tour name="dashboard|admin-panel"
-    :auto-start="true|false" />.
-  - auto-start=true solo en dashboard y admin/panel.
-  - auto-start=false en ajustes/perfil (solo botón de relanzar).
-  - Targets con data-tour="...". El HTML del tour se appendea a <html>,
-    no a <body> (evita bug position:fixed con body{transform}).
-  - API: CCOnboarding.start(name) / autoStart(name) / restart(name) /
-    reset(name) / isDone(name) / isMobile().
-  - Evento cc-tour:finished disparado al terminar/omitir.
-  - Para añadir un tour: agregar entrada en `tours` + data-tour en la vista
-    + <x-onboarding-tour name="..." /> al final.
-
-CONTRATO C21 (foto de perfil) [NUEVO]
-  - SIEMPRE <x-user-avatar :user :size />. Nunca <img> directo.
-  - Formulario con enctype="multipart/form-data".
-  - Validación en UpdatePerfilRequest.
-  - Subida manejada aparte en AjustesController@actualizarPerfil
-    (extraer del validated, no es mass-assignable).
-  - Al reemplazar: borrar archivo anterior del disk antes de guardar el nuevo.
-  - Al eliminar cuenta: ServicioCuentas::eliminarCuenta borra el archivo.
-  - Accessor avatar_url devuelve URL relativa en dev; URL completa del
-    bucket en prod S3/R2.
-  - Ver §17 para el detalle de almacenamiento dev vs prod.
+CONTRATO C23 (detalle real)  [NUEVO v4]
+  El ingreso total JAMÁS se lee de `users.ingreso_mensual` directamente en 
+  los controladores. Se usa siempre el servicio.
+  Ejemplo:
+    $desglose = app(ServicioIngresos::class)->desgloseDelMes($usuario, $hoy);
+    $total = $desglose['total'];
+    $base = $desglose['base'];
+    $adicionales = $desglose['adicionales'];
 
 ----------------------------------------------------------------------
 11. REGLAS DE NEGOCIO QUE NO SE PUEDEN ROMPER
@@ -1087,18 +683,12 @@ Seguridad y privacidad
   - Mensajes de error genéricos hacia afuera.
   - Límite de intentos en login y recuperación.
   - Consentimiento de datos obligatorio en el registro, con fecha.
-  - Expiración de sesión por inactividad: 15 minutos vía middleware
-    'sesion.inactividad'.
+  - Expiración de sesión por inactividad: 15 minutos vía middleware.
   - Cabeceras de seguridad HTTP obligatorias: X-Frame-Options, nosniff,
-    Referrer-Policy, Permissions-Policy, CSP, HSTS (producción + HTTPS).
+    Referrer-Policy, Permissions-Policy, CSP, HSTS.
   - Re-autenticación (current_password) obligatoria para: eliminar usuario,
     activar/desactivar categoría del sistema, eliminar categoría del sistema.
-  - Auditoría obligatoria en cada cambio de admin: usuario.rol,
-    usuario.suspender/reactivar, usuario.eliminar, categoria.crear/actualizar/
-    desactivar/reactivar/eliminar.
-  - Notificación de seguridad obligatoria en: password.changed,
-    email.changed (al correo VIEJO), account.suspended, login.new_ip,
-    login.blocked.
+  - Auditoría obligatoria en cada cambio de admin.
 Metas
   - Individual: solo creador. Estándar y familiar.
   - Compartida: solo familiar, máx. 2 participantes.
@@ -1113,135 +703,161 @@ Cambio de tipo de cuenta
 Cambio de rol (por admin)
   - Vía ServicioCuentas::cambiarRol. No cierra la sesión del usuario cambiado.
   - Bloquear si quita admin al último admin activo.
-  - Bloquear si baja de familiar a estandar con metas compartidas activas.
 Cambio de correo
   - Ajustes > Perfil. Requiere contraseña actual si cambia correo o contraseña.
   - Token SHA-256, 1 hora, correo al NUEVO destino.
-  - Correo actual sigue activo hasta confirmar. Al confirmar se cierra la sesión.
-  - Correo actual y pendiente deben ser únicos.
+  - Al confirmar se cierra la sesión.
 Eliminar cuenta / suspender
   - Vía ServicioCuentas. No dejar el sistema sin admin activo.
   - Admin no puede eliminarse a sí mismo desde el panel.
-  - Admin tampoco puede eliminar su cuenta desde Ajustes.
-  - Vaciar remember_token antes de Auth::logout.
   - Borrar foto de perfil del disco antes del delete.
 Restablecer contraseña
-  - Enlace de un solo uso, vence en 30 minutos (AUTH_PASSWORD_RESET_EXPIRE).
-  - Mensaje neutro. Correo con identidad de marca.
-  - Tras reset exitoso, notifica password.changed.
+  - Enlace de un solo uso, vence en 30 minutos.
 Gastos fijos y alertas
   - Solo mensuales. Si el mes no tiene ese día, último día del mes.
   - Alerta a 3 días y una de vencido. Comando diario IDEMPOTENTE.
   - Vencido cancela por_vencer pendiente y crea vencido.
   - Marcar pagado cancela la alerta pendiente.
-  - Cada gasto fijo muestra su icono por categoría (--need/--want/--save).
 Simulador de créditos
-  - Tasa mensual vencida, sistema francés, redondeo final.
+  - Tasa mensual vencida, sistema francés, redondeo final (round()).
   - Semáforo: <20% saludable, 20-30% moderado, >30% riesgo.
-  - Solo simulaciones, no créditos reales.
-Informes 50/30/20
+Informes 50/30/20 [ACTUALIZADO v4]
+  - REGLA DE ORO: El ingreso sobre el que se calcula NUNCA es solo `users.ingreso_mensual`.
+    Debe ser la suma del ingreso base MÁS los ingresos adicionales del mes.
+    Se obtiene SIEMPRE usando `app(ServicioIngresos::class)->desgloseDelMes(...)`.
   - Agrupa por bloque y categoría. Informe guardado no se recalcula.
-Dashboard
-  - "Disponible del mes" = ingreso − gastos; no se guarda saldo.
-  - Usa Gasto::delPeriodo (no whereYear/whereMonth inline).
+  - Gastos fijos PAGADOS del mes cuentan. Pendientes/vencidos no.
+  - Gastos hormiga: regla inline (frecuencia >= 5 && porcentaje >= 5).
+  - Se debe guardar `ingresos_adicionales` en la tabla `informes` al crear la foto.
+  - Exportaciones: CSV y Word.
+Dashboard [ACTUALIZADO v4]
+  - "Disponible del mes" = ingreso total (base + adicionales) − gastos.
+  - El ingreso base es editable desde la KPI con un modal (panel.ingreso-base.update).
+  - La gráfica de 12 meses usa Chart.js (líneas) con plugin para bandas grises.
+  - Usa Gasto::delPeriodo.
 Administración
   - Admin nunca ve datos financieros individuales.
-  - Categorías del sistema se desactivan.
-  - Categorías del sistema SOLO se eliminan si no tienen gastos ni
-    gastos fijos (COUNT = 0). En caso contrario, se bloquea con mensaje
-    "Esta categoría está en uso (N gastos, M gastos fijos). No se puede
-    eliminar; desactívala en su lugar."
-  - Eliminar categoría requiere re-auth y se audita como categoria.eliminar.
+  - Categorías del sistema se desactivan. Solo se eliminan si COUNT = 0.
   - Sistema nunca queda sin admin activo.
-  - Admin no puede eliminarse a sí mismo desde el panel.
-  - Admin TAMPOCO tiene ingreso mensual.
-  - Admin puede elegir el ícono de las categorías del sistema.
+  - Admin NO tiene ingreso mensual.
   - Estadísticas solo con COUNT y agregados.
-  - /admin/panel solo con COUNT y agregados. Sin datos financieros.
-  - /admin/auditoria es solo lectura.
-  - Eliminar usuario, activar/desactivar categoría y eliminar categoría
-    exigen re-auth (current_password).
 Categorías
-  - Nombre único entre las del usuario.
+  - Nombre único entre las del usuario (case-insensitive con closure).
   - Eliminar una con gastos: modal pide mover gastos.
-  - Categoria::activas() para filtrar al registrar gastos.
-  - Botones usan btn-primary / btn-secondary / btn-danger.
-  - Ícono: columna categorias.icono (nullable). Si es null, fallback por
-    nombre (sistema) o bloque.
+  - Ícono: columna categorias.icono (nullable). Fallback por nombre/bloque.
 Onboarding
-  - El tour se lanza automáticamente al cargar /panel o /admin/panel, si el
-    flag localStorage cc-tour:{name} no es "1".
+  - El tour se lanza automáticamente al cargar /panel o /admin/panel.
   - El usuario puede "Omitir tour" en cualquier paso (marca el flag).
-  - El botón "Ver tour de nuevo" en Ajustes/Perfil llama start() y relanza
-    el tour sin tocar el flag.
-  - Al terminar el tour de dashboard, se dispara cc-tour:finished y se
-    revela la welcome card.
-  - El tour NO bloquea el scroll del usuario.
+  - El botón "Ver tour de nuevo" en Ajustes/Perfil llama start().
+  - Al terminar el tour de dashboard, se dispara cc-tour:finished.
 Foto de perfil
   - Cualquier usuario puede subir, reemplazar o eliminar su foto.
   - Validación: JPG/PNG/WebP, máx 2 MB.
   - Al subir una nueva, la anterior se borra del disco.
-  - Al eliminar la cuenta, la foto se borra del disco.
-  - La imagen NUNCA se guarda en la BD; solo la ruta relativa.
-  - Accessor avatar_url devuelve URL relativa en dev (evita CSP + host mismatch).
-  - Al eliminar: `Storage::disk('public')->delete()` + foto_perfil=null.
+  - Accessor avatar_url devuelve URL relativa en dev.
 
 TINTE POR ROL:
-  - El tinte comunica el rol. Estándar → verde; Familiar → morado;
-    Administrador → azul.
-  - El tinte NO aplica a "peligro" (rojo), "error", 50/30/20, ni a los íconos
-    de categoría (usan colores de bloque).
-  - Correos respetan el tinte del rol vía PHP.
-  - Botones "guardar" NO son verdes.
+  - Estándar → verde; Familiar → morado; Administrador → azul.
+  - El tinte NO aplica a "peligro" (rojo), "error", 50/30/20, ni a íconos.
 
-Mensajes EXACTOS conocidos: "Gasto guardado" · "Gasto actualizado" · "Gasto eliminado" ·
-"Meta creada" · "Meta abandonada" · "Meta cancelada" · "Meta finalizada" ·
-"Invitación enviada" · "Invitación aceptada" · "Invitación rechazada" ·
-"Aporte registrado" · "Gasto fijo pagado" · "Tipo de cuenta actualizado" ·
-"Rol actualizado" · "Cuenta suspendida" · "Cuenta activada" · "Usuario eliminado" ·
-"Categoría creada" · "Categoría actualizada" · "Categoría activada" ·
-"Categoría desactivada" · "Categoría eliminada" ·
-"Esta categoría ya se encuentra registrada" ·
-"Este correo ya se encuentra registrado" · "Usuario o contraseña incorrectos" ·
-"No hay gastos registrados en este periodo" · "No tienes simulaciones guardadas" ·
-"No hay datos suficientes para generar el informe" · "No tienes notificaciones pendientes".
-
-Mensajes 2026-10-08: "Solo las cuentas familiares pueden crear metas compartidas..." ·
-"Para aceptar esta invitación debes cambiar tu tipo de cuenta a familiar en Ajustes." ·
-"Debes finalizar o cancelar tus metas compartidas activas antes de cambiar a una
-cuenta estándar.".
-
-Mensajes 2026-10-16 (J7): "No puedes eliminar tu cuenta porque eres el único
-administrador activo del sistema." · "Debes finalizar o cancelar las metas compartidas
-activas antes de bajar a estándar." · "No puedes eliminar tu propia cuenta desde aquí.".
-
-Mensajes 2026-10-17 (V4): "Tu perfil se actualizó correctamente." · "Perfil actualizado.
-Revisa tu nuevo correo para confirmar el cambio." · "Te enviamos un nuevo enlace de
-confirmación." · "Tu correo se actualizó. Inicia sesión con el nuevo." · "El enlace de
-confirmación no es válido o ya expiró." · "El enlace de confirmación expiró. Solicita uno
-nuevo." · "Ese correo ya fue confirmado por otra cuenta." · "Otra cuenta está pendiente
-de confirmar este correo. Intenta con otro." · "Ingresa tu contraseña actual para cambiar
-el correo o la contraseña." · "Tu cuenta se eliminó correctamente." · "La contraseña
-actual no es correcta.".
-
-Mensajes 2026-10-19 (página 404): "Página no encontrada" · "La página que buscas no
-existe o fue movida...".
-
-Mensajes 2026-10-20 (ícono / admin):
-  · "El icono seleccionado no es válido."
-  · "El administrador no tiene ingreso mensual."
-
-Mensajes 2026-10-22 (seguridad):
-  · "Ingresa tu contraseña para confirmar."
-  · "La contraseña no es correcta."
-
-Mensajes 2026-10-22 v2 (foto de perfil / eliminar categoría):
-  · "La foto debe ser una imagen válida."
-  · "La foto debe ser JPG, PNG o WebP."
-  · "La foto no puede superar los 2 MB."
-  · "Esta categoría está en uso (N gastos, M gastos fijos). No se puede
-     eliminar; desactívala en su lugar."
-  · "No se pudo eliminar la categoría. Intenta de nuevo."
+Mensajes EXACTOS conocidos (extraídos del código actual):
+  Registro / login:
+    · "Registro exitoso"
+    · "Usuario o contraseña incorrectos"
+    · "Tu cuenta está suspendida. Comunícate con el administrador."
+    · "Demasiados intentos fallidos. Intenta de nuevo en {segundos} segundos."
+    · "Si el correo está registrado, te enviamos un enlace para restablecer
+       tu contraseña."
+    · "Tu contraseña fue actualizada. Ya puedes iniciar sesión."
+    · "El enlace no es válido o ya venció. Solicita uno nuevo."
+    · "Tu sesión expiró por inactividad. Vuelve a iniciar sesión."
+  Gastos (real: con "correctamente."):
+    · "Gasto guardado correctamente."
+    · "Gasto actualizado correctamente."
+    · "Gasto eliminado correctamente."
+  Ingresos [NUEVO v4]:
+    · "Ingreso adicional registrado."
+    · "Ingreso adicional actualizado."
+    · "Ingreso adicional eliminado."
+    · "Ingreso mensual actualizado."
+  Categorías (usuario):
+    · "Categoría creada correctamente."
+    · "Categoría actualizada correctamente."
+    · "Categoría eliminada correctamente."
+  Gastos fijos (real):
+    · "Gasto fijo creado correctamente."
+    · "Gasto fijo actualizado correctamente."
+    · "Gasto fijo eliminado correctamente."
+    · "Gasto fijo pagado"
+  Créditos:
+    · "Simulación guardada correctamente."
+    · "Simulación eliminada correctamente."
+  Informes:
+    · "El informe mensual se guardó correctamente."
+    · "El informe estará disponible cuando termine el mes seleccionado."
+    · "Registra tu ingreso mensual o algún ingreso adicional antes de guardar el informe." [v4]
+    · "Ya existe un informe guardado para este mes."
+  Notificaciones:
+    · "Todas las notificaciones se marcaron como leídas."
+    · "No tienes notificaciones pendientes."
+  Ajustes:
+    · "Tu perfil se actualizó correctamente."
+    · "Perfil actualizado. Revisa tu nuevo correo para confirmar el cambio."
+    · "Te enviamos un nuevo enlace de confirmación."
+    · "Tu correo se actualizó. Inicia sesión con el nuevo."
+    · "El enlace de confirmación no es válido o ya expiró."
+    · "El enlace de confirmación expiró. Solicita uno nuevo."
+    · "Ese correo ya fue confirmado por otra cuenta."
+    · "Otra cuenta está pendiente de confirmar este correo. Intenta con otro."
+    · "Ingresa tu contraseña actual para cambiar el correo o la contraseña."
+    · "La contraseña actual no es correcta."
+    · "Tu cuenta se eliminó correctamente."
+    · "Tipo de cuenta actualizado."
+    · "Debes finalizar o cancelar tus metas compartidas activas antes de
+       cambiar a una cuenta estándar."
+  Ajustes > foto:
+    · "La foto debe ser una imagen válida."
+    · "La foto debe ser JPG, PNG o WebP."
+    · "La foto no puede superar los 2 MB."
+  Metas:
+    · "Meta creada" · "Meta finalizada" · "Meta abandonada" · "Meta cancelada"
+    · "Invitación enviada" · "Invitación aceptada" · "Invitación rechazada"
+    · "Aporte registrado"
+    · "No existe un usuario registrado con ese correo"
+    · "Esa persona no es de tipo familiar y no puede participar en metas"
+    · "Esa persona ya participa en la meta"
+    · "La meta ya tiene el máximo de 2 participantes"
+    · "No puedes invitarte a ti mismo"
+    · "Esta meta es individual y no admite invitados"
+    · "Para aceptar esta invitación debes cambiar tu tipo de cuenta a
+       familiar en Ajustes."
+    · "Esta meta ya no está activa"
+    · "La meta no está activa y no recibe más aportes"
+    · "El monto debe ser mayor que cero"
+    · "Aún no se alcanza el monto objetivo de la meta"
+  Admin:
+    · "Rol actualizado"
+    · "Cuenta suspendida" · "Cuenta activada" · "Usuario eliminado"
+    · "No puedes eliminar tu propia cuenta desde aquí."
+    · "No puedes eliminar tu cuenta porque eres el único administrador
+       activo del sistema."
+    · "Debes finalizar o cancelar las metas compartidas activas antes de
+       bajar a estándar."
+    · "Categoría creada" · "Categoría actualizada"
+    · "Categoría desactivada" · "Categoría activada"
+    · "Categoría eliminada"
+    · "Esta categoría está en uso (N gastos y M gastos fijos). No se puede
+       eliminar; desactívala en su lugar."
+    · "No se pudo eliminar la categoría. Intenta de nuevo."
+    · "Ingresa tu contraseña para confirmar."
+    · "La contraseña no es correcta."
+    · "El administrador no tiene ingreso mensual."
+  Categorías del sistema / íconos:
+    · "Selecciona un bloque." · "Selecciona un bloque válido."
+    · "El icono seleccionado no es válido."
+  Página 404:
+    · "Página no encontrada"
+    · "La página que buscas no existe o fue movida..."
 
 ----------------------------------------------------------------------
 12. CONVENCIONES DE CÓDIGO
@@ -1255,814 +871,64 @@ Mensajes 2026-10-22 v2 (foto de perfil / eliminar categoría):
       · Peligro: --error o .btn-danger.
       · 50/30/20: --need, --want, --save.
       · NUNCA var(--primary) directo.
-      · NUNCA style="" inline salvo anchos dinámicos (% de barras),
-        documentados con comentario en la vista.
+      · NUNCA style="" inline salvo anchos dinámicos (% de barras).
   - PHP: Laravel Pint.
-  - Cada clase PHP nueva lleva comentario inicial.
   - Dinero: enteros en pesos. Textos en español. Sin enlaces "#".
   - Responsive: 1440, 768, 390 px.
-  - Git: nadie sube directo a main; una rama por tarea; commits en español.
-  - Migraciones: una migración unida a main NO se edita. Solo Juan crea
-    migraciones.
+  - Git: una rama por tarea; commits en español.
+  - Migraciones: una migración unida a main NO se edita.
   - Nunca se suben .env, database.sqlite ni APP_KEY.
-  - Definición de terminado: hace lo que dice la guía; igual al diseño;
-    mensajes exactos; solo datos del usuario autenticado; estados
-    vacío/error/éxito; pruebas que pasan; cabeceras actualizadas; revisada
-    y unida a main.
 
-Convenciones de refinamiento visual (2026-10-14):
+  [NUEVO v4] Convenciones de Ingresos y Filtros:
+  - El ingreso total del mes NUNCA se calcula con `ingreso_mensual` directo.
+    Usar `app(ServicioIngresos::class)->desgloseDelMes(...)['total']`.
+  - Los filtros de búsqueda se validan en el controlador y se pasan a la
+    vista en la variable `$filtros`.
+  - Las paginaciones con filtros deben llevar `->withQueryString()`.
+  - Las gráficas se dibujan usando `resources/js/app.js`, registrando el
+    plugin `fondoBandas` para el diseño gris alternado y `type: 'line'`.
+
+  Convenciones de refinamiento visual (2026-10-14):
   - Botón nuevo: btn-primary o btn-danger. Nunca hex inline.
-  - Componente con color de marca: --accent / --accent-hover /
-    --accent-container.
   - Toda pantalla hereda modo claro/oscuro y tinte por rol.
-  - prefers-reduced-motion en animaciones propias.
-  - No cargar fuentes dentro de las pantallas: solo en base.blade.php.
 
-Convenciones de notificaciones (2026-10-16):
-  - Siempre ServicioNotificaciones (C4).
-  - Constantes TIPO_* y ESTADO_*.
-  - clave_unica "{tipo}:{recurso_id}".
-  - Solo el comando alertas:gastos-fijos genera alertas automáticas.
-  - En notificaciones.css, el modo oscuro usa --soon, --late, --ok, --wait,
-    --accent.
+  Convenciones de notificaciones (2026-10-16):
+  - Siempre ServicioNotificaciones (C4). Constantes TIPO_* y ESTADO_*.
 
-Convenciones de cuentas (2026-10-16):
+  Convenciones de cuentas (2026-10-16):
   - ServicioCuentas::eliminarCuenta / cambiarRol / suspender / reactivar.
-  - Capturar ValidationException.
-  - remember_token antes de Auth::logout si delete fue antes.
   - eliminarCuenta también borra el archivo de foto_perfil del disco.
 
-Convenciones del dashboard (2026-10-16):
-  - delUsuario(auth()->id()) o relaciones del usuario.
-  - Refresca pagos del mes con ServicioGastosFijos.
-  - Tarjeta de metas solo si rol familiar.
-  - Usa Gasto::delPeriodo (nunca whereYear/whereMonth inline).
-
-Convenciones de administración (2026-10-16):
-  - Admin gestiona usuarios y categorías del sistema, nunca montos.
+  Convenciones de administración (2026-10-16):
   - EstadisticaController y PanelController: solo COUNT y GROUP BY.
-  - Categorías del sistema se desactivan. Solo se eliminan si COUNT = 0.
   - Admin no se elimina a sí mismo desde el panel.
-  - Admin no accede a ajustes.tipo-cuenta ni ajustes.eliminar-cuenta (403).
-  - Admin NO tiene ingreso mensual.
-  - AuditoriaController solo lectura.
-  - UsuarioController y CategoriaSistemaController usan Auditoria en cada
-    mutación.
   - En destroy: capturar idBorrado antes del delete.
 
-Convenciones de logo, favicon y accesibilidad (2026-10-16):
-  - <x-logo :alto="36" />. Nunca <img> externo.
-  - Tokens --logo-* en theme.css bloque 10.
-  - window.CC.refreshIcons() para el favicon.
-  - Skip link en base.blade.php.
-  - Página 403 en errors/403.blade.php.
-  - Página 404 en errors/404.blade.php + Route::fallback().
-
-Convenciones de correo (2026-10-17):
+  Convenciones de correo (2026-10-17):
   - resources/views/emails/*. Nunca MailMessage::line()/action().
-  - Logo inline SVG por Content-ID.
-  - Tinte por rol en PHP (no CSS).
-  - Preheader, <meta color-scheme>, @media dark, fallback, nota de seguridad,
-    nota legal.
+  - Logo inline SVG por embedData(). Tinte por rol en PHP.
 
-Convenciones de verificación de correo (2026-10-17):
-  - Token SHA-256 en users.email_token.
-  - Vencimiento en users.pending_email_expires_at (1 hora).
-  - Correo al NUEVO correo, no al actual.
-  - Ruta de confirmación en Grupo B. Al confirmar se cierra la sesión.
-  - Cambio de correo requiere contraseña actual.
-
-Convenciones de iconografía por categoría (2026-10-20):
+  Convenciones de iconografía (2026-10-20):
   - Usa <x-categoria-icono />, nunca <img> ni emoji.
-  - Catálogo en Categoria::ICONOS. Valida con Rule::in(array_keys(...)).
-  - El usuario elige en /categorias, el admin en /admin/categorias.
-  - Colores por --need-*, --want-*, --save-*.
-  - Al agregar una categoría al sistema: sumar al $mapa del componente,
-    @case con su SVG, entrada en Categoria::ICONOS.
+  - Catálogo en Categoria::ICONOS.
 
-Convenciones de botones "guardar" (2026-10-19):
-  - btn btn-primary con color de marca del rol.
-  - Distinguir con ícono check + font-weight + padding + hover, NUNCA verde.
-  - Peligro: btn btn-danger.
-  - Secundario: btn btn-secondary.
-
-Convenciones de sesión (2026-10-19):
+  Convenciones de sesión (2026-10-19):
   - Expira a los 15 min por inactividad vía middleware 'sesion.inactividad'.
-  - Orden: ['sesion.inactividad', 'auth', 'cuenta.activa'].
-  - Cambiar LIMITE_MINUTOS en el middleware, no SESSION_LIFETIME.
 
-Convenciones del dashboard del administrador (2026-10-21):
-  - /admin/panel es la pantalla principal del admin.
-  - Solo COUNT y agregados.
-  - "Ir a mi panel" calcula el destino por rol.
-  - /admin/estadisticas se mantiene como pantalla de agregados detallados.
-  - PanelController separado de EstadisticaController.
+  Convenciones de seguridad J9 (2026-10-22):
+  - Auditoría: usar $this->auditoria->registrar() (instancia inyectada).
+  - Throttles inline con ->middleware('throttle:N,M').
+  - Bugs conocidos corregidos.
 
-Convenciones de seguridad J9 (2026-10-22):
-  - Cabeceras HTTP: SecurityHeaders::class appended globalmente en
-    bootstrap/app.php.
-  - Auditoría: usar $this->auditoria->registrar() (instancia inyectada),
-    NO Auditoria::registrar() (estático). Captura antes/después con fresh().
-    En destroy, captura $idBorrado y $rolBorrado antes del delete.
-  - AlertaSeguridad (ShouldQueue). Envolver en try/catch con Log::warning.
-  - Re-auth: FormRequest con `current_password` (ver EliminarUsuarioRequest
-    y EliminarCategoriaSistemaRequest).
-  - Throttles inline con ->middleware('throttle:N,M'):
-    registro.guardar (5,1), password.email (5,1), password.update (5,1),
-    ajustes.confirmar-correo.reenviar (1,1), admin.usuarios.rol (30,1),
-    admin.categorias.destroy (30,1).
-  - Bugs conocidos corregidos:
-    · CategoriasSistemaController@desactivar no debe tener abort_unless
-      propio; la validación va en EliminarCategoriaSistemaRequest::authorize().
-    · AuthTest.php debe contener `class AuthTest`.
-  - Autoload de Composer en entorno local: usar Herd 8.4
-    (php /c/Users/juane/.config/herd-lite/bin/composer.phar). NO usar
-    XAMPP 8.2.
-
-Convenciones de scripts de deploy (2026-10-22):
+  Convenciones de scripts de deploy (2026-10-22):
   - docs/juan/deploy.sh con set -euo pipefail.
-  - Paso obligatorio: composer audit --no-dev --locked --format=plain ANTES
-    de composer install. Si falla, el script aborta.
-  - Modo mantenimiento activado al inicio, desactivado al final.
-  - Migración con --force (nunca fresh, nunca seed).
-  - Re-cachear config, route, view, event.
-  - Re-own y chmod de storage y bootstrap/cache.
-  - queue:restart para reiniciar workers.
-  - Tras deploy, ejecutar `php artisan storage:link` si no existe.
-    Si se usa S3/R2, no aplica (los archivos van al bucket).
+  - Migración con --force. Re-cachear config, route, view, event.
 
-Convenciones de backups (2026-10-22):
-  - Script backup-cuentas-claras.sh en /usr/local/bin (no versionado en repo).
-  - Cron diario a las 02:00.
-  - Comprime con gzip, retiene 30 días.
-  - Copia off-site obligatoria (S3, B2, otro servidor).
-  - Restauración verificada mensualmente en staging.
-  - Documentar en docs/juan/backups.md: fecha de última restauración exitosa,
-    fecha del backup restaurado, incidencias.
-  - El APP_KEY no se versiona ni se backupea junto con la BD.
-  - Si se usa S3/R2, la copia de los archivos la gestiona el proveedor
-    (versionado del bucket).
-
-Convenciones de onboarding (2026-10-22 v2):                          [NUEVO]
-  - Motor en public/js/onboarding.js (sin dependencias).
-  - Componente <x-onboarding-tour name="..." :auto-start="true|false" />.
-    auto-start=true solo en dashboard y admin/panel.
-    auto-start=false en ajustes/perfil (solo permitir relanzar).
-  - Targets con data-tour="...". Nunca IDs ni clases.
-  - Los tours viven en el objeto `tours` al inicio de onboarding.js.
-  - Para añadir un tour: agregar entrada en `tours` + data-tour en la vista
-    + <x-onboarding-tour name="..." /> al final.
-  - Persistencia en localStorage.setItem('cc-tour:{name}', '1') al
-    terminar u omitir. No se toca al hacer restart.
-  - API pública: CCOnboarding.start / autoStart / restart / reset / isDone /
-    isMobile.
-  - El HTML del tour se appendea a <html>, no a <body>.
+  Convenciones de onboarding (2026-10-22 v2):
+  - Targets con data-tour="...". El HTML del tour se appendea a <html>.
   - El tour NO bloquea el scroll.
-  - Para forzar el tour en desarrollo: borrar cc-tour:{name} de
-    localStorage o usar CCOnboarding.restart('dashboard') en consola.
 
-Convenciones de foto de perfil (2026-10-22 v2):                     [NUEVO]
-  - SIEMPRE usar <x-user-avatar :user :size />. Nunca <img> directo.
-  - Formulario con enctype="multipart/form-data".
-  - Validación en UpdatePerfilRequest (no en el controller).
-  - Subida se extrae del $request->validated() y se maneja aparte.
-  - Al reemplazar: borrar archivo anterior del disk ANTES de guardar el
-    nuevo. Al eliminar: borrar del disk y foto_perfil = null.
-  - Al eliminar cuenta: ServicioCuentas::eliminarCuenta borra el archivo.
-  - Accessor avatar_url devuelve URL relativa en dev (/storage/...) para
-    evitar CSP + host mismatch. En prod S3 devuelve la URL del bucket.
-  - NUNCA guardar la imagen en la BD (ver §17).
-
-Convenciones de almacenamiento (2026-10-22 v2):                     [NUEVO]
-  - Disk 'public' como abstracción: Storage::disk('public')->...
-  - En desarrollo: symlink con `php artisan storage:link`. Windows:
-    mklink /J si falla.
-  - En producción: ver §17. S3/R2 con league/flysystem-aws-s3-v3,
-    cambiando solo config/filesystems.php y .env.
-  - Cada dev tiene sus propias fotos subidas (no se versionan).
-
-----------------------------------------------------------------------
-13. ORDEN DE CONSTRUCCIÓN
-----------------------------------------------------------------------
-  1. J1 armazón y rutas (HECHO)
-  2. J2 base de datos (HECHO 2026-10-05)
-  3. J3 autenticación (HECHO 2026-10-06)
-  4. J4 permisos (HECHO 2026-10-06)
-  5. N1, N2, V1, V2, V4 (HECHO)
-  6. J5 metas (HECHO 2026-10-07; reabierto 2026-10-08), N3 (HECHO), V3 (HECHO),
-     V5 (HECHO)
-  7. J6 alertas (HECHO 2026-10-16), J8a cuentas (HECHO 2026-10-16),
-     J8 dashboard (HECHO 2026-10-16), J7 administración (HECHO 2026-10-16),
-     V4 ajustes (HECHO 2026-10-17), N4 notificaciones (HECHO 2026-10-17),
-     Verificación de cambio de correo (HECHO 2026-10-17),
-     Rediseño del correo de reset (HECHO 2026-10-17)
-  8. N5 landing (EN CURSO 2026-10-19).
-  9. J9 seguridad, integración y despliegue. AVANZADO 2026-10-22.
-     Completado: auditoría, notificaciones de seguridad, regeneración de
-     sesión, CSP, re-auth destructivas, notificación de bloqueo, throttles,
-     backup procedure, deploy.sh, delPeriodo (TODO J8 cerrado), fix de 3
-     bugs de tests.
-     Pendiente J9.2: 2FA (paquetes no instalados), composer audit, grep
-     de logs.
- 10. Onboarding tour + admin elimina categorías + foto de perfil
-     (HECHO 2026-10-22 v2).
-
-  * Sesión 2026-10-14: modo oscuro + tinte + píldora topbar + transiciones.
-  * Sesión 2026-10-16: J6 + J8a + J8 + J7 + pulido.
-  * Sesión 2026-10-17: V4 + N4 + verificación de correo + rediseño de reset.
-  * Sesión 2026-10-19: restricción de Ajustes al admin, 404 personalizada,
-    sesión 15 min, iconografía por categoría.
-  * Sesión 2026-10-20: columna categorias.icono + catálogo + selector de
-    íconos + admin sin ingreso mensual.
-  * Sesión 2026-10-21: dashboard del administrador (/admin/panel) + fix
-    del header según rol.
-  * Sesión 2026-10-22: J9 (parcial) — auditoría, notificaciones de seguridad,
-    CSP, re-auth, throttles, backup procedure, deploy.sh, delPeriodo.
-    Fix de 3 bugs de tests. 2FA, composer audit y grep de logs quedan
-    pendientes en J9.2.
-  * Sesión 2026-10-22 v2: onboarding tour, admin elimina categorías,
-    foto de perfil, sección de almacenamiento (dev symlink + prod S3/R2).
-Siguiente de Juan: cerrar J9.2 (2FA, composer audit, logs).
-Siguiente de Nikol: cerrar N5 (landing + páginas legales) y validar cifras.
-Siguiente de Valeria: apoyar N5 en la revisión visual y arrancar la lista
-de J9.
-Al terminar todo (J9): no debe quedar ningún aviso "MAQUETA" en módulos reales.
-Comparar php artisan route:list --except-vendor con docs/backend/00-rutas.php
-(69 rutas reales + fallback = 70 mostradas).
-Pendientes: 2FA, composer audit, grep de logs, instalar backup-cuentas-claras.sh.
-
-----------------------------------------------------------------------
-14. DECISIONES
-----------------------------------------------------------------------
-  #1..#22 (ver versiones anteriores).
-  #23 CERRADA (2026-10-16): categorias.activa booleana, default true.
-
-DECISIONES DEL 2026-10-08 (reapertura de J5):
-  - Metas y rol estándar: metas al GRUPO C.
-  - Invitar a un estándar: se permite.
-  - Aceptar siendo estándar: ValidationException desde ServicioMetas.
-  - Familiar -> estándar: bloqueado con metas compartidas activas.
-  - Policy de metas: 'before' solo bloquea al administrador.
-  - Grupo D de rutas: eliminado.
-
-DECISIONES DEL 2026-10-14: #24..#30
-  #24 Tinte por tipo de cuenta.
-  #25 Píldora .topbar-acciones.
-  #26 Transiciones (View Transitions API + fade-in).
-  #27 Material Symbols con display=block.
-  #28 Botones de gastos con clases del sistema.
-  #29 pt-16 en el layout app.
-  #30 Tinte no aplica a error ni 50/30/20.
-
-DECISIONES DEL 2026-10-16 (J6): #31..#34
-  #31 Comando diario 07:00 con --fecha.
-  #32 Idempotencia por (user_id, clave_unica).
-  #33 Vencido cancela por_vencer y crea vencido.
-  #34 Comando ignora admins y suspendidos.
-
-DECISIONES DEL 2026-10-16 (J8a): #35..#36
-  #35 Eliminar cuenta con metas compartidas: cancelar y avisar; transferir
-      creador_id.
-  #36 No eliminar al último admin activo.
-
-DECISIONES DEL 2026-10-16 (J8): #37..#41
-  #37 Dashboard refresca pagos del mes.
-  #38 whereYear/whereMonth hasta que exista delPeriodo (CERRADA 2026-10-22).
-  #39 Tarjeta de metas solo si familiar.
-  #40 Cast de fecha y monto en Gasto.
-  #41 Dashboard usa clases del code.html.
-
-DECISIONES DEL 2026-10-16 (J7): #42..#44
-  #42 Tinte admin Core Blue (#2563EB claro / #93b4ff oscuro).
-  #43 Admin no se elimina a sí mismo desde el panel.
-  #44 Auditoría de acciones del admin: CERRADA 2026-10-22 (decisión #61).
-
-DECISIONES DEL 2026-10-16 (pulido): #45..#48
-  #45 Logo SVG inline.
-  #46 Skip link universal.
-  #47 Página 403 personalizada.
-  #48 Selects nativos con appearance:none + color-scheme.
-
-DECISIONES DEL 2026-10-17 (V4 + correo): #49..#52
-  #49 Verificación de cambio de correo (SHA-256, 1 hora, correo al NUEVO,
-      logout al confirmar, reenvío).
-  #50 Rediseño del correo de reset. Vencimiento 60 → 30 minutos.
-  #51 Notification::route('mail', $destinatario) si no es el usuario
-      autenticado.
-  #52 remember_token antes de Auth::logout para evitar re-INSERT.
-
-DECISIONES DEL 2026-10-19: #53..#57
-  #53 Ajustes restringido por rol (admin solo perfil + confirmar-correo).
-  #54 Página 404 personalizada + Route::fallback().
-  #55 Expiración de sesión 15 min vía middleware 'sesion.inactividad'.
-  #56 Iconografía por categoría (componente + fallback por bloque).
-  #57 Botones "guardar" no verdes; distinguidos por peso visual.
-
-DECISIONES DEL 2026-10-20: #58..#59
-  #58 Ícono personalizable por categoría:
-      · Columna categorias.icono (string 20, nullable). null = fallback.
-      · Catálogo Categoria::ICONOS (16 opciones).
-      · El usuario elige al crear/editar en /categorias. El admin elige en
-        /admin/categorias para las del sistema.
-      · Prioridad al resolver: icono guardado > nombre mapeado (sistema) >
-        bloque.
-      · Motivo: cada categoría tiene identidad visual propia sin romper el
-        fallback automático.
-  #59 El administrador no tiene "Ingreso mensual":
-      · Refuerza #20 (admin sin finanzas personales).
-      · Vista: campo oculto con @if(!$esAdmin).
-      · Request: Rule::prohibitedIf + borrar en prepareForValidation.
-      · Controller: si es admin, no asigna 'ingreso_mensual'.
-      · Motivo: el admin no tiene finanzas personales ni dashboard; el
-        campo no aplica y no debe poder inyectarse por POST manipulado.
-
-DECISIONES DEL 2026-10-21: #60
-  #60 Dashboard del administrador en /admin/panel:
-      · Nueva ruta admin.panel (GET /admin/panel).
-      · PanelController nuevo (separado de EstadisticaController).
-      · Solo COUNT y agregados. Sin datos financieros.
-      · "Ir a mi panel" calcula el destino por rol.
-      · /admin/estadisticas se mantiene como pantalla de agregados
-        detallados. No se borra ni se duplica.
-      · Motivo: el admin no tiene dashboard propio. Un dashboard unifica
-        KPIs, accesos rápidos y últimos movimientos.
-
-DECISIONES DEL 2026-10-22: #61..#67
-  #61 Auditoría de acciones del admin (CERRADA 2026-10-22):
-      · Tabla `auditorias` (user_id, accion, modelo, modelo_id, antes JSON,
-        despues JSON, ip, user_agent, timestamps) con índices
-        (user_id, created_at), (modelo, modelo_id), accion.
-      · Modelo Auditoria (casts JSON, solo INSERT, inmutable).
-      · Servicio App\Services\Auditoria::registrar().
-      · AuditoriaController@index (solo lectura, filtros).
-      · Ruta admin.auditoria. Ítem en sidebar-admin.
-      · UsuarioController y CategoriaSistemaController usan Auditoria en
-        cada mutación.
-      · Eventos: usuario.rol, usuario.suspender, usuario.reactivar,
-        usuario.eliminar, categoria.crear, categoria.actualizar,
-        categoria.desactivar, categoria.reactivar.
-      · user_id nullable + nullOnDelete.
-      · Motivo: trazabilidad completa de acciones admin.
-  #62 Notificaciones de seguridad (AlertaSeguridad):
-      · Notification con ShouldQueue. 5 eventos: password.changed,
-        email.changed, account.suspended, login.new_ip, login.blocked.
-      · email.changed se envía al correo VIEJO.
-      · login.new_ip solo si NO es el primer login tras registro.
-      · login.blocked desde LoginRequest::notificarBloqueo() con Cache 1h.
-      · Cada notify en try/catch con Log::warning.
-      · Columnas users.last_login_ip, users.last_login_at.
-      · Motivo: el usuario se entera si alguien le cambió contraseña,
-        correo o intenta entrar.
-  #63 Re-autenticación para acciones destructivas:
-      · EliminarUsuarioRequest y EliminarCategoriaSistemaRequest con
-        `current_password`.
-      · El authorize() de EliminarCategoriaSistemaRequest valida categoría
-        del sistema antes de la validación de password, para que el 403
-        ocurra primero.
-      · Motivo: si el admin deja la sesión abierta, un tercero no puede
-        ejecutar acciones destructivas sin conocer la contraseña.
-  #64 CSP (Content-Security-Policy):
-      · Modo permisivo (con 'unsafe-inline' en script-src y style-src).
-      · Google Fonts y Material Symbols autorizados explícitamente.
-      · upgrade-insecure-requests solo en HTTPS.
-      · frame-ancestors 'none', base-uri 'self', object-src 'none'.
-  #65 Regeneración de sesión:
-      · Verificado con test_login_regenera_la_sesion.
-      · Mitiga session fixation attacks.
-  #66 Notificación de bloqueo por intentos fallidos:
-      · LoginRequest::notificarBloqueo() envía login.blocked al usuario.
-      · Solo si el correo existe en BD.
-      · Cache 1h por usuario.
-      · Motivo: avisar al dueño si alguien intenta entrar por fuerza bruta.
-  #67 2FA (TOTP) para usuarios y admin: [PENDIENTE J9.2]
-      · Paquetes: pragmarx/google2fa + bacon/bacon-qr-code.
-      · Columnas: users.two_factor_secret (text, nullable) y
-        users.two_factor_confirmed_at (timestamp, nullable).
-      · TwoFactorController (activar, confirmar, desactivar).
-      · Rutas: ajustes.seguridad.{index, 2fa.enable, 2fa.confirm, 2fa.disable},
-        login.2fa, login.2fa.verify.
-      · LoginController: si hasTwoFactorEnabled, desloguear y pedir código.
-      · Desactivar requiere current_password.
-      · Estado: diseño completo, no implementado por bloqueo de Composer.
-
-DECISIONES DEL 2026-10-22 v2: #68..#70
-  #68 Onboarding tour sin dependencias:
-      · Motor en public/js/onboarding.js + public/css/onboarding.css.
-      · Tours definidos en JS: dashboard (7 pasos), admin-panel (6 pasos).
-      · Componente <x-onboarding-tour> con auto-start opcional.
-      · Persistencia en localStorage bajo cc-tour:{name}.
-      · API pública CCOnboarding.start / autoStart / restart / reset / isDone.
-      · Targets con data-tour="...".
-      · Tooltip flotante arriba/abajo del target (mismo motor desktop/mobile).
-      · Overlay con box-shadow 9999px. HTML del tour appendeado a <html>.
-      · Botón "Ver tour de nuevo" en Ajustes/Perfil.
-      · Evento cc-tour:finished revela welcome card del dashboard.
-      · Motivo: onboarding sin costo de mantenimiento, reusable, portable.
-  #69 Admin puede eliminar categorías del sistema (condicionado):
-      · Nueva ruta DELETE /admin/categorias/{categoria}.
-      · SOLO se eliminan si gastos_count + gastos_fijos_count = 0.
-      · Si tienen referencias: bloqueo con error "En uso".
-      · Re-auth (EliminarCategoriaSistemaRequest con current_password).
-      · Auditoría como categoria.eliminar (antes: {nombre,bloque};
-        despues: null).
-      · UI: botón "Eliminar" junto a "Desactivar" y "Editar", deshabilitado
-        con tooltip si está en uso.
-      · Motivo: permitir limpiar categorías obsoletas creadas por error
-        sin romper la integridad referencial. El botón principal sigue
-        siendo "Desactivar".
-  #70 Foto de perfil para cualquier rol:
-      · Columna users.foto_perfil (string 255, nullable).
-      · Archivo en storage/app/public/avatares/ (dev) o S3/R2 (prod).
-      · Accessor avatar_url con URL relativa en dev.
-      · Componente <x-user-avatar> con fallback a iniciales.
-      · Formulario multipart en Ajustes/Perfil con avatar inline, overlay
-        "Cambiar ícono", input oculto, preview con FileReader.
-      · Validación: JPG/PNG/WebP, máx 2 MB.
-      · Se borra del disco al eliminar la cuenta.
-      · NO se guarda la imagen en la BD (solo el path).
-      · Motivo: identidad visual del usuario sin dependencia de servicios
-        externos en desarrollo, con migración limpia a S3/R2 en producción
-        sin cambios de código (ver §17).
-
-Cada decisión se anota en DECISIONES.md con fecha, qué y por qué.
-
-----------------------------------------------------------------------
-15. INSTRUCCIONES PARA UNA IA QUE TRABAJE EN ESTE PROYECTO
-----------------------------------------------------------------------
-  1. Antes de tocar un archivo, léelo entero y lee el plan en docs/backend/.
-  2. No cambies el diseño. No agregues colores ni estilos nuevos al CSS global.
-  3. No cambies URL ni nombres de ruta, variables ni campos.
-  4. No edites archivos compartidos si la tarea es de Nikol o Valeria; pide
-     el cambio a Juan. NUNCA edites una migración ya unida.
-  5. Toda consulta parte de auth()->user(); autoriza con Policy antes de leer
-     o modificar. Listados: Modelo::delUsuario(auth()->id()).
-  6. Usa los mensajes exactos; texto en español; dinero en enteros.
-  7. Escribe pruebas con el código.
-  8. No uses GET para modificar datos; todo formulario lleva @csrf.
-  9. Si algo contradice un comentario de cabecera, avisa y corrige en la PR.
- 10. No dejes enlaces "#", imágenes externas, textos de relleno.
- 11. Usa los nombres REALES de la base de datos (sección 9).
- 12. En pruebas usa fábricas y RefreshDatabase.
- 13. Nunca asignes rol ni activo desde un formulario. No subas .env ni
-     database.sqlite.
- 14. El usuario autenticado es auth()->user(); nunca simules usuarios.
- 15. Correos en español con vista propia en resources/views/emails/.
- 16. Permisos: $this->authorize() antes de leer/editar/borrar.
- 17. Pruebas por módulo: dueño puede, ajeno 403, admin 403.
- 18. Middleware por alias ('cuenta.activa', 'rol:...',
-     'sesion.inactividad').
- 19. El rol estándar también entra a Metas.
- 20. ServicioCuentas::cambiarTipo es la ÚNICA vía para cambiar el tipo.
- 21. ServicioMetas::tieneMetasCompartidasActivas es la única vía para
-     verificar si un usuario puede bajar a estándar.
- 22. Aceptar invitación siendo estándar vive en ServicioMetas::aceptar().
- 23. Cambio de correo SOLO vía ServicioCuentas::solicitarCambioCorreo /
-     confirmarCambioCorreo / reenviarConfirmacionCorreo.
- 24. Token de correo hasheado (SHA-256). Nunca en claro.
- 25. Correo de verificación al pending_email, no al actual.
- 26. En Ajustes, tipo-cuenta y eliminar-cuenta son SOLO para estandar y
-     familiar. Admin recibe 403.
- 27. Para iconos de categoría usa <x-categoria-icono />. Nunca emojis.
-     Colores por --need / --want / --save.
- 28. Los botones "guardar" NO van verdes.
- 29. La página 404 depende de Route::fallback() en web.php.
- 30. La sesión expira a los 15 min vía middleware 'sesion.inactividad'. No
-     dupliques con otros middlewares.
- 31. El admin NO tiene ingreso mensual.
- 32. El catálogo de íconos está en Categoria::ICONOS.
- 33. Los selectores de íconos usan radio buttons estilizados con
-     .categoria-icono-selector / .categoria-icono-label.
- 34. Categoria::iconoResuelto() prioriza: ícono guardado > nombre mapeado
-     (solo sistema) > bloque.
- 35. "Ir a mi panel" NUNCA va con route('panel') fijo.
- 36. /admin/panel es solo COUNT y agregados.
- 37. Auditoría OBLIGATORIA en cada mutación del admin vía
-     $this->auditoria->registrar(...) (instancia, no estático).
- 38. Notificaciones de seguridad OBLIGATORIAS en: password.changed,
-     email.changed (al correo VIEJO), account.suspended, login.new_ip,
-     login.blocked. Envolver en try/catch con Log::warning.
- 39. Re-auth (current_password) OBLIGATORIA para: eliminar usuario,
-     activar/desactivar categoría del sistema, eliminar categoría del
-     sistema.
- 40. Throttles inline en: registro.guardar (5,1), password.email (5,1),
-     password.update (5,1), ajustes.confirmar-correo.reenviar (1,1),
-     admin.usuarios.rol (30,1), admin.categorias.destroy (30,1).
- 41. SecurityHeaders se aplica globalmente desde bootstrap/app.php.
- 42. En el entorno local, usar Herd 8.4 (php
-     /c/Users/juane/.config/herd-lite/bin/composer.phar). NO usar XAMPP 8.2.
- 43. Cuando una ruta tenga FormRequest con authorize() que valide pertenencia
-     o tipo, NO añadir abort_unless duplicado en el controlador.
- 44. Onboarding: usa <x-onboarding-tour name="..." :auto-start="..." />.
-     auto-start=true solo en dashboard y admin/panel. auto-start=false en
-     ajustes/perfil.
- 45. Targets del tour SIEMPRE con data-tour="...". Nunca IDs ni clases.
-     Antes de añadir un paso nuevo, verifica que el data-tour exista en el
-     HTML.
- 46. El motor del tour se appendea a <html>, no a <body>. Si añades una
-     animación con transform al body, revisa que position:fixed siga
-     funcionando.
- 47. Foto de perfil: SIEMPRE usar <x-user-avatar>. Formulario con
-     enctype="multipart/form-data". La subida se extrae del
-     $request->validated() y se maneja aparte. Al reemplazar, borrar
-     archivo anterior del disk ANTES de guardar el nuevo. Al eliminar
-     cuenta, borrar del disk.
- 48. NUNCA guardar imágenes en la BD. Solo la ruta relativa en
-     users.foto_perfil. El archivo va en storage/app/public/avatares/ (dev)
-     o en el bucket S3/R2 (prod). Ver §17.
- 49. En desarrollo, correr `php artisan storage:link` después de clonar el
-     repo. Sin esto, las fotos suben pero el navegador da 403/404.
-     Windows: si falla, mklink /J public\storage storage\app\public.
- 50. Cada dev tiene sus propias fotos subidas (no se versionan).
- 51. Accessor avatar_url: en dev devuelve URL relativa (/storage/...)
-     para evitar CSP + host mismatch. En prod S3 devuelve la URL del
-     bucket. El componente <x-user-avatar> acepta ambas.
- 52. Al eliminar categorías del sistema: SOLO si gastos_count +
-     gastos_fijos_count = 0. Usar COUNT. Auditar como categoria.eliminar
-     con antes={nombre,bloque}.
- 53. El botón "Eliminar" en admin/categorias debe estar deshabilitado con
-     tooltip si la categoría tiene referencias. El backend también lo
-     bloquea (defensa en profundidad).
- 54. No añadir autoreset de localStorage en código de producción.
-
-----------------------------------------------------------------------
-16. DOCUMENTOS RELACIONADOS
-----------------------------------------------------------------------
-  Reparto_Trabajo_Cuentas_Claras_Resumen_Equipo.txt
-  Reparto_Trabajo_Cuentas_Claras_Detallado.txt
-  Tareas_JUAN.txt · Tareas_NIKOL.txt · Tareas_VALERIA.txt
-  DECISIONES.md (raíz)
-  Guia_BD_para_el_equipo.txt
-  README.md (raíz)
-  J2_Base_de_Datos_Documentacion.txt
-  J3_Autenticacion_Documentacion.txt
-  J4_Roles_Permisos_Documentacion.txt
-  J5_Metas_Compartidas_Documentacion.txt
-  J5_Rebrir_Metas_y_Ajustes_Cambios_2026-10-08.txt
-  J6_ServicioNotificaciones_Documentacion.txt
-  J7_Administracion_Documentacion.txt
-  J8_ServicioCuentas_Documentacion.txt
-  J8_Dashboard_Documentacion.txt
-  J9_Checklist_Previo.txt
-  Refinamiento_Visual_2026-10-14.txt
-  V4_N4_Verificacion_Correo_2026-10-17.txt
-  Pulido_2026-10-19.txt
-  Iconos_Categoria_2026-10-20.txt
-  Panel_Admin_2026-10-21.txt
-  J9_Seguridad_2026-10-22.txt
-  Onboarding_Tour_2026-10-22.txt ................................... (crear)
-  Admin_Elimina_Categorias_2026-10-22.txt ........................... (crear)
-  Foto_Perfil_y_Almacenamiento_2026-10-22.txt ....................... (crear)
-  diagrama_tablas.png / .svg
-  docs/backend/*.php
-  docs/juan/deploy.sh
-  Plan_Jira_Cuentas_Claras.txt / .csv
-  Guia_Tareas_Jira_Sprint2_en_adelante.txt
-  .env.example
-  README.txt (de la plantilla)
-
-----------------------------------------------------------------------
-17. ALMACENAMIENTO DE IMÁGENES: DESARROLLO Y PRODUCCIÓN
-----------------------------------------------------------------------
-
-Contexto
--------
-Cuentas Claras guarda imágenes (hoy: avatares de perfil; mañana: adjuntos
-de gastos, comprobantes, etc.). La primera funcionalidad que usó esto es
-la foto de perfil (decisión #70). El código usa la abstracción de Laravel
-`Storage::disk('public')` y `$archivo->store('avatares', 'public')`,
-por lo que la ubicación física del archivo la decide
-`config/filesystems.php`, NO el controller.
-
-BD vs disco
------------
-  · En la BD SOLO se guarda el path relativo: users.foto_perfil
-    = "avatares/abc123.jpg". NUNCA la imagen.
-  · El archivo real vive en el disk (dev: storage/app/public/; prod: bucket
-    S3/R2).
-  · Motivos para no guardar imágenes en la BD:
-    - Una imagen de 2 MB en un BLOB hace que cada SELECT del usuario
-      cargue 2 MB innecesarios.
-    - El dump de la BD crece de MB a GB.
-    - El navegador no puede cachear imágenes que vienen dentro de un SELECT.
-    - No se puede servir desde CDN.
-    - Cada imagen descargada consume una conexión de BD.
-
-DESARROLLO (local)
-------------------
-  Disk: 'public' → storage/app/public/.
-  URL pública: /storage/avatares/abc.jpg.
-  Requisito: symlink public/storage → storage/app/public.
-
-  Setup único:
-    php artisan storage:link
-    # Windows si falla el symlink:
-    rmdir public\storage 2>nul
-    mklink /J public\storage storage\app\public
-
-  Verificar:
-    ls -la public/storage
-    # debe ser un symlink a ../storage/app/public
-
-  El accessor User::avatar_url devuelve URL RELATIVA:
-    return '/' . 'storage/' . ltrim($this->foto_perfil, '/');
-    → /storage/avatares/abc.jpg
-
-  Motivo de la URL relativa:
-    - 'self' de la CSP matchea contra el origen de la página.
-    - Si el usuario entra por http://localhost:8000 y Storage::url()
-      genera http://127.0.0.1:8000/storage/..., el origen es DISTINTO
-      y la CSP bloquea la imagen (CSP: img-src 'self' data: https:).
-    - Con URL relativa, el navegador la resuelve contra el origen actual,
-      sea localhost, 127.0.0.1 o el dominio real en prod.
-    - No requiere tocar .env, ni CSP, ni APP_URL.
-
-  Variables de .env relevantes:
-    APP_URL=http://127.0.0.1:8000   (o el host que uses en el navegador)
-    FILESYSTEM_DISK=local           (el default; el disk 'public' es
-                                     explícito en el código)
-    FILESYSTEM_URL=                 (vacío; Laravel usa el path del disk)
-
-  Windows + Herd + artisan serve:
-    - `php artisan storage:link` a veces crea una copia en vez de symlink.
-      Verificar con `dir public\storage` que diga <JUNCTION> o <SYMLINKD>.
-    - Si dice <DIR> (carpeta normal), las fotos subidas nuevas NO se van a
-      ver: recrear con `mklink /J`.
-    - Si aún así da 403/404, la alternativa robusta es mover los archivos
-      a public/uploads/ (ver "Fallback" abajo).
-
-PRODUCCIÓN (S3/R2 y equivalentes)
-----------------------------------
-  Disk: 's3' o 'r2' → bucket del proveedor (S3, Cloudflare R2,
-       DigitalOcean Spaces, Backblaze B2, MinIO self-hosted).
-
-  Opciones recomendadas:
-    1. Cloudflare R2: no cobra egress (tráfico de salida). Es lo más
-       económico para apps con muchas lecturas de imágenes.
-    2. Amazon S3: estándar de la industria, integración perfecta con
-       Laravel.
-    3. DigitalOcean Spaces / Backblaze B2: alternativas más baratas.
-    4. MinIO: si la app corre on-premise con servidor propio.
-
-  Ventajas sobre disco local en VPS:
-    - Escalable: no te preocupas por el tamaño del disco.
-    - Rendimiento: CDN integrado (R2/S3 lo traen).
-    - Seguridad: los archivos no se ejecutan en el servidor web.
-    - Desacoplamiento: los archivos persisten si el servidor se reemplaza.
-    - Multi-servidor: todos los nodos leen el mismo bucket.
-
-  Setup (ejemplo con Cloudflare R2, equivalente para S3):
-
-    1. Crear el bucket en el panel del proveedor (público en lectura).
-
-    2. Instalar el adapter de S3 (compatible con R2):
-       php /c/Users/juane/.config/herd-lite/bin/composer.phar require
-         league/flysystem-aws-s3-v3 "^3.0"
-
-    3. config/filesystems.php → agregar disk 'r2':
-       'r2' => [
-           'driver'                  => 's3',
-           'key'                     => env('R2_ACCESS_KEY_ID'),
-           'secret'                  => env('R2_SECRET_ACCESS_KEY'),
-           'region'                  => 'auto',
-           'bucket'                  => env('R2_BUCKET'),
-           'url'                     => env('R2_URL'),
-           'endpoint'                => env('R2_ENDPOINT'),
-           'use_path_style_endpoint' => true,
-           'throw'                   => true,
-       ],
-
-    4. .env en producción:
-       R2_ACCESS_KEY_ID=...
-       R2_SECRET_ACCESS_KEY=...
-       R2_BUCKET=cuentas-claras-avatares
-       R2_URL=https://pub-xxxxx.r2.dev
-       R2_ENDPOINT=https://xxxxx.r2.cloudflarestorage.com
-
-    5. config/filesystems.php → apuntar el disk 'public' a 's3' o 'r2'.
-       Opción A (recomendada): cambiar el contenido del disk 'public' para
-       que use driver 's3' con las credenciales del bucket:
-         'public' => [
-             'driver' => 's3',
-             'key'    => env('R2_ACCESS_KEY_ID'),
-             // ...
-         ],
-       Con esto, el código existente (`Storage::disk('public')`) NO cambia.
-       Esta es la magia de la abstracción de Laravel.
-
-       Opción B: mantener disk 'public' local y crear disk 'r2', cambiando
-       el código a Storage::disk('r2'). NO recomendado (acopla el código
-       al proveedor).
-
-    6. El accessor User::avatar_url debe detectar prod y devolver la URL
-       COMPLETA del bucket:
-         public function getAvatarUrlAttribute(): ?string
-         {
-             if (!$this->foto_perfil) return null;
-             if (!Storage::disk('public')->exists($this->foto_perfil)) return null;
-             // En dev: '/storage/avatares/abc.jpg' (relativa)
-             // En prod S3: 'https://pub-xxxxx.r2.dev/avatares/abc.jpg'
-             return Storage::disk('public')->url($this->foto_perfil);
-         }
-       Ojo: `Storage::disk('public')->url()` con driver s3 devuelve la URL
-       completa automáticamente. Con driver local devuelve '/storage/...'
-       si el disk tiene 'url' => env('APP_URL').'/storage' configurado,
-       o una URL absoluta con APP_URL si no lo tiene. Por eso en dev
-       preferimos URL relativa (ver "Motivo de la URL relativa" arriba).
-       Solución unificada: en producción, llamar directamente
-       ->url() (que da la URL del bucket); en dev, devolver la relativa
-       concatenada manualmente. Se puede resolver con un if
-       (app()->environment('local')).
-
-    7. CSP: la cabecera actual (img-src 'self' data: https:) cubre S3/R2
-       porque usan HTTPS. NO requiere modificar SecurityHeaders al migrar.
-       Si en el futuro se usa un bucket por HTTP (no recomendado), habría
-       que añadirlo explícitamente.
-
-    8. Backups: los archivos viven en el bucket, no en el servidor. El
-       backup del bucket lo gestiona el proveedor (versionado, reglas de
-       ciclo de vida). El backup de la BD sigue siendo el script
-       backup-cuentas-claras.sh (o equivalente).
-
-    9. deploy.sh: si se usa S3/R2, NO ejecutar `php artisan storage:link`
-       (no aplica). El archivo va directo al bucket.
-
-    10. Migración de archivos existentes (de dev local a prod S3):
-        - Opción A: borrar todos los avatares de dev, subir a prod y pedir
-          a los usuarios que vuelvan a subir su foto.
-        - Opción B: script con `aws s3 sync` o `rclone`:
-            aws s3 sync storage/app/public/avatares/ s3://bucket/avatares/
-        - Opción C: rclone (compatible con R2):
-            rclone sync storage/app/public/avatares/ r2:bucket/avatares/
-
-VPS simple (sin S3/R2)
-----------------------
-  Si el proyecto se queda en un solo servidor (VPS) y no hay necesidad de
-  escalar:
-
-    1. Correr `php artisan storage:link` en el servidor (crea el symlink
-       real, Linux lo soporta sin trucos).
-    2. Permisos correctos (usuario www-data o el del servidor web):
-         sudo chown -R www-data:www-data storage bootstrap/cache
-         sudo find storage -type d -exec chmod 775 {} \;
-         sudo find storage -type f -exec chmod 664 {} \;
-    3. APP_URL=https://cuentasclaras.com (dominio real con HTTPS).
-    4. Backups: incluir storage/app/public/ en el backup (además de la BD).
-       El script backup-cuentas-claras.sh debe empaquetar
-       storage/app/public/avatares/ junto con el dump de la BD.
-
-Fallback (Windows + artisan serve + symlink roto)
--------------------------------------------------
-  Si el symlink no funciona en Windows con artisan serve:
-
-    1. Cambiar el `store()` en AjustesController@actualizarPerfil:
-       $nombre = uniqid('av_') . '.' . $foto->getClientOriginalExtension();
-       $foto->move(public_path('uploads/avatares'), $nombre);
-       $usuario->foto_perfil = 'uploads/avatares/' . $nombre;
-
-    2. Cambiar el accessor avatar_url:
-       if (!$this->foto_perfil) return null;
-       if (!is_file(public_path($this->foto_perfil))) return null;
-       return '/' . ltrim($this->foto_perfil, '/');
-
-    3. Cambiar ServicioCuentas::eliminarCuenta:
-       if ($usuario->foto_perfil && is_file(public_path($usuario->foto_perfil))) {
-           @unlink(public_path($usuario->foto_perfil));
-       }
-
-    4. mkdir public/uploads/avatares
-    5. Re-subir la foto.
-
-  Desventaja: no es portable a producción con S3. Solo si el proyecto es
-  escolar y se queda en Windows local.
-
-CRON DE PRODUCCIÓN (OBLIGATORIO)
-------------------------------------------
-Para que las tareas programadas (alertas:gastos-fijos, informes:guardar-mensuales,
-informes:notificar-disponibles) se ejecuten, el servidor DEBE tener este cron
-corriendo cada minuto:
-
-  * * * * * cd /ruta-del-proyecto && php artisan schedule:run >> /dev/null 2>&1
-
-Sin este cron, los comandos nunca se disparan en producción (aunque estén
-programados en routes/console.php).
-
-Checklist al migrar a producción con S3/R2:
-------------------------------------------
-  [ ] Crear bucket + configurar CORS (si aplica) + permisos públicos de
-      lectura.
-  [ ] composer require league/flysystem-aws-s3-v3.
-  [ ] Configurar .env (R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET,
-      R2_URL, R2_ENDPOINT).
-  [ ] Cambiar config/filesystems.php: disk 'public' con driver 's3'.
-  [ ] Ajustar accessor avatar_url para devolver ->url() en producción.
-  [ ] Verificar CSP: img-src 'self' data: https: (ya cubre el bucket).
-  [ ] Migrar archivos existentes con rclone/aws s3 sync.
-  [ ] deploy.sh: NO ejecutar storage:link.
-  [ ] Probar: subir foto, ver foto en topbar, eliminar foto, eliminar
-      cuenta.
-  [ ] Backup del bucket: configurar versionado o lifecycle.
-  [ ] Documentar en docs/juan/backups.md.
-
-======================================================================
-FIN DEL DOCUMENTO
-======================================================================
+  Convenciones de transacciones y locks (2026-11-12 v3):
+  - Usar DB::transaction cuando se modifican varias filas relacionadas.
+  - Usar lockForUpdate() cuando hay conteo + decisión.
+  - Capturar QueryException en deletes con FK restrict.

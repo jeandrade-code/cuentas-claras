@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Categoria;
 use App\Models\Gasto;
 use App\Models\GastoFijo;
+use App\Models\Ingreso;
 use App\Models\Meta;
 use App\Models\Notificacion;
 use App\Models\ParticipacionMeta;
@@ -15,6 +16,33 @@ use Tests\TestCase;
 class DashboardTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_suma_ingreso_base_y_adicionales()
+    {
+        $user = User::factory()->create([
+            'rol' => 'estandar',
+            'ingreso_mensual' => 2000000,
+        ]);
+
+        Ingreso::create([
+            'user_id' => $user->id,
+            'monto' => 500000,
+            'fecha' => now()->startOfMonth()->toDateString(),
+        ]);
+
+        $response = $this->actingAs($user)->get(route('panel'));
+
+        $response->assertStatus(200);
+        
+        // El KPI de ingreso debe ser 2.5M
+        $response->assertViewHas('metricas', function ($metricas) {
+            return $metricas[0]['clave'] === 'ingreso' 
+                && $metricas[0]['valor'] === 2500000;
+        });
+
+        $response->assertViewHas('ingresoBase', 2000000);
+        $response->assertViewHas('ingresoAdicional', 500000);
+    }
 
     public function test_usuario_nuevo_ve_la_bienvenida(): void
     {

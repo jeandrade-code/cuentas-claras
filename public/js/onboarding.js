@@ -68,6 +68,24 @@
                     position: 'bottom',
                 },
                 {
+                    target: '[data-tour="metricas"]',
+                    title: 'Tus números del mes',
+                    body: 'Aquí ves de un vistazo cuánto tienes disponible, cuánto has gastado y cuántos gastos fijos te faltan por pagar.',
+                    position: 'bottom',
+                },
+                {
+                    target: '[data-tour="ingresos-adicionales"]',
+                    title: 'Registra ingresos extra',
+                    body: 'Si recibes dinero adicional (como un trabajo freelance, un bono o una venta), regístralo aquí. Se sumará a tu ingreso base para calcular tus porcentajes automáticamente.',
+                    position: 'top',
+                },
+                {
+                    target: '[data-tour="ingresos-gastos"]',
+                    title: 'Evolución de tu dinero',
+                    body: 'Esta gráfica compara tus ingresos y gastos de los últimos 12 meses. Te ayuda a visualizar si estás gastando más de lo que ganas a lo largo del tiempo.',
+                    position: 'bottom',
+                },
+                {
                     target: '[data-tour="proximos"]',
                     title: 'Próximos vencimientos',
                     body: 'Los gastos fijos que están por vencer. Te avisamos 3 días antes para que no se te pase ninguno.',
@@ -331,7 +349,7 @@
                 }
             ]
         },
-                'admin-usuarios': {
+        'admin-usuarios': {
             steps: [
                 {
                     target: null,
@@ -919,7 +937,7 @@
         restart: function (name) { reset(name); start(name); },
         tours: tours,
         isMobile: isMobile,
-        
+
         //Función para borrar el estado de TODOS los tours
         resetAll: function () {
             try {

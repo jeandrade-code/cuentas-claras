@@ -207,60 +207,78 @@
                     </section>
                 @endif
 
-                {{-- RESUMEN --}}
-                <section class="card p-space-lg" data-tour="inf-resumen">
-                    <h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">
-                        Resumen del mes
-                    </h2>
+{{-- RESUMEN --}}
+<section class="card p-space-lg" data-tour="inf-resumen">
+    <h2 class="font-headline-md text-headline-md text-on-surface mb-space-md">
+        Resumen del mes
+    </h2>
 
-                    <div class="inf-resumen">
-                        <div class="inf-stat">
-                            <span class="inf-stat__icono material-symbols-outlined" aria-hidden="true">payments</span>
-                            <div>
-                                <p class="inf-stat__etiqueta">Ingreso mensual</p>
-                                <p class="inf-stat__valor">${{ number_format($ingreso, 0, ',', '.') }}</p>
-                            </div>
-                        </div>
+    {{-- Ingreso total con desglose base + adicionales --}}
+    <div class="inf-resumen inf-resumen--ingreso mb-space-md">
+        <div class="inf-stat">
+            <span class="inf-stat__icono material-symbols-outlined" aria-hidden="true">payments</span>
+            <div>
+                <p class="inf-stat__etiqueta">Ingreso total del mes</p>
+                <p class="inf-stat__valor">${{ number_format($ingreso, 0, ',', '.') }}</p>
+                @if (($ingresoAdicional ?? 0) > 0)
+                    <p class="inf-stat__sub">
+                        Base: ${{ number_format($ingresoBase, 0, ',', '.') }}
+                        · Adicionales: <strong>+${{ number_format($ingresoAdicional, 0, ',', '.') }}</strong>
+                    </p>
+                @else
+                    <p class="inf-stat__sub">Ingreso base únicamente</p>
+                @endif
+            </div>
+        </div>
+    </div>
 
-                        <div class="inf-stat">
-                            <span class="inf-stat__icono material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                            <div>
-                                <p class="inf-stat__etiqueta">Total gastado</p>
-                                <p class="inf-stat__valor">${{ number_format($totalGastado, 0, ',', '.') }}</p>
-                            </div>
-                        </div>
+    <div class="inf-resumen">
+        <div class="inf-stat">
+            <span class="inf-stat__icono material-symbols-outlined" aria-hidden="true">receipt_long</span>
+            <div>
+                <p class="inf-stat__etiqueta">Total gastado</p>
+                <p class="inf-stat__valor">${{ number_format($totalGastado, 0, ',', '.') }}</p>
+            </div>
+        </div>
 
-                        <div class="inf-stat {{ $saldo < 0 ? 'inf-stat--negativo' : '' }}">
-                            <span class="inf-stat__icono material-symbols-outlined"
-                                aria-hidden="true">account_balance_wallet</span>
-                            <div>
-                                <p class="inf-stat__etiqueta">Saldo disponible</p>
-                                <p class="inf-stat__valor">
-                                    {{ $saldo < 0 ? '-' : '' }}${{ number_format(abs($saldo), 0, ',', '.') }}
-                                </p>
-                            </div>
-                        </div>
-                    </div>
+        <div class="inf-stat {{ $saldo < 0 ? 'inf-stat--negativo' : '' }}">
+            <span class="inf-stat__icono material-symbols-outlined" aria-hidden="true">account_balance_wallet</span>
+            <div>
+                <p class="inf-stat__etiqueta">Saldo disponible</p>
+                <p class="inf-stat__valor">
+                    {{ $saldo < 0 ? '-' : '' }}${{ number_format(abs($saldo), 0, ',', '.') }}
+                </p>
+            </div>
+        </div>
 
-                    @if ($usoDelIngreso !== null)
-                        <div class="inf-uso">
-                            <div class="inf-uso__texto">
-                                <span>Has usado <strong>{{ number_format($usoDelIngreso, 1, ',', '.') }}%</strong> de tu
-                                    ingreso</span>
-                                <span>${{ number_format($totalGastado, 0, ',', '.') }} de
-                                    ${{ number_format($ingreso, 0, ',', '.') }}</span>
-                            </div>
-                            <div class="inf-barra">
-                                <div class="inf-barra__pista" role="img"
-                                    aria-label="Has usado {{ number_format($usoDelIngreso, 1, ',', '.') }}% de tu ingreso mensual">
-                                    <div class="inf-barra__fill"
-                                        style="width: {{ $usoDelIngreso }}%; background: {{ $usoDelIngreso >= 100 ? 'var(--error)' : 'var(--primary)' }};">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
-                </section>
+        <div class="inf-stat">
+            <span class="inf-stat__icono material-symbols-outlined" aria-hidden="true">percent</span>
+            <div>
+                <p class="inf-stat__etiqueta">Ingreso usado</p>
+                <p class="inf-stat__valor">
+                    {{ $usoDelIngreso === null ? '—' : number_format($usoDelIngreso, 1, ',', '.') . '%' }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    @if ($usoDelIngreso !== null)
+        <div class="inf-uso">
+            <div class="inf-uso__texto">
+                <span>Has usado <strong>{{ number_format($usoDelIngreso, 1, ',', '.') }}%</strong> de tu ingreso</span>
+                <span>${{ number_format($totalGastado, 0, ',', '.') }} de
+                    ${{ number_format($ingreso, 0, ',', '.') }}</span>
+            </div>
+            <div class="inf-barra">
+                <div class="inf-barra__pista" role="img"
+                    aria-label="Has usado {{ number_format($usoDelIngreso, 1, ',', '.') }}% de tu ingreso mensual">
+                    <div class="inf-barra__fill"
+                        style="width: {{ $usoDelIngreso }}%; background: {{ $usoDelIngreso >= 100 ? 'var(--error)' : 'var(--primary)' }};"></div>
+                </div>
+            </div>
+        </div>
+    @endif
+</section>
 
                 {{-- DISTRIBUCIÓN REAL VS RECOMENDADA --}}
                 <section class="card p-space-lg" data-dinamico="informe" data-tour="inf-distribucion">
@@ -478,6 +496,62 @@
                         </div>
                     </div>
                 </section>
+{{-- GRÁFICA COMPARATIVA DEL MES + TENDENCIA 12 MESES --}}
+<section class="mt-space-lg">
+    <div class="flex items-center gap-2 mb-space-md">
+        <span class="material-symbols-outlined text-primary text-[24px]">insights</span>
+        <h2 class="font-headline-md text-headline-md text-on-surface">Ingresos vs Gastos</h2>
+    </div>
+
+    <div class="inf-graficas">
+        {{-- Comparativa del mes seleccionado --}}
+        <div class="inf-grafica-card card p-space-lg">
+            <div class="inf-grafica-header">
+                <div class="inf-grafica-header__icono text-primary iconos-text-graficas">
+                    <span class="material-symbols-outlined">bar_chart</span>
+                    <h3 class="inf-grafica__titulo">Comparativa del mes</h3>
+                </div>
+                <p class="inf-grafica__texto">
+                    Ingreso base, ingresos adicionales y gastos totales del mes consultado.
+                </p>
+            </div>
+            <div class="inf-canvas-container">
+                <canvas
+                    data-chart-comparativa-mes
+                    data-chart-data="{{ json_encode([
+                        'ingreso_base' => $ingresoBase ?? 0,
+                        'ingreso_adicional' => $ingresoAdicional ?? 0,
+                        'total_gastado' => $totalGastado,
+                    ]) }}"
+                    role="img"
+                    aria-label="Comparativa del mes: ingreso base, ingresos adicionales y gastos totales">
+                </canvas>
+            </div>
+        </div>
+
+        {{-- Tendencia 12 meses --}}
+        <div class="inf-grafica-card card p-space-lg">
+            <div class="inf-grafica-header">
+                <div class="inf-grafica-header__icono text-tertiary-container iconos-text-graficas">
+                    <span class="material-symbols-outlined">show_chart</span>
+                    <h3 class="inf-grafica__titulo">Tendencia 12 meses</h3>
+                </div>
+                <p class="inf-grafica__texto">
+                    Cómo se han movido tus ingresos y gastos en los últimos 12 meses.
+                </p>
+            </div>
+            <div class="inf-canvas-container">
+                <canvas
+                    data-chart-ingresos-gastos
+                    data-chart-data="{{ json_encode($historicoMensual ?? []) }}"
+                    role="img"
+                    aria-label="Gráfica de barras con ingresos y gastos mensuales de los últimos 12 meses">
+                </canvas>
+            </div>
+        </div>
+    </div>
+</section>
+
                 {{-- GASTOS HORMIGA --}}
                 @if ($hayGastosHormiga)
                     @php

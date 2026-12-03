@@ -1,6 +1,6 @@
-
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <title>Informe financiero - Cuentas Claras</title>
@@ -166,12 +166,25 @@
     <table class="indicadores">
         <tr>
             <td>
-                <div class="indicador-label">Ingreso mensual</div>
+                <div class="indicador-label">Ingreso base</div>
+                <div class="indicador-valor">
+                    {{ $formatear($resumen['ingreso_base'] ?? 0) }}
+                </div>
+            </td>
+            <td>
+                <div class="indicador-label">Ingresos adicionales</div>
+                <div class="indicador-valor">
+                    {{ $formatear($resumen['ingreso_adicional'] ?? 0) }}
+                </div>
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <div class="indicador-label">Ingreso total del mes</div>
                 <div class="indicador-valor">
                     {{ $formatear($resumen['ingreso'] ?? 0) }}
                 </div>
             </td>
-
             <td>
                 <div class="indicador-label">Total gastado</div>
                 <div class="indicador-valor">
@@ -179,7 +192,6 @@
                 </div>
             </td>
         </tr>
-
         <tr>
             <td>
                 <div class="indicador-label">Saldo disponible</div>
@@ -187,16 +199,15 @@
                     {{ $formatear($resumen['saldo_disponible'] ?? 0) }}
                 </div>
             </td>
-
             <td>
                 <div class="indicador-label">Porcentaje gastado</div>
                 <div class="indicador-valor">
                     {{ ($resumen['ingreso'] ?? 0) > 0
-                        ? $porcentaje(
-                            (($resumen['total_gastado'] ?? 0) /
-                            $resumen['ingreso']) * 100
-                        )
-                        : 'No disponible' }}
+    ? $porcentaje(
+        (($resumen['total_gastado'] ?? 0) /
+            $resumen['ingreso']) * 100
+    )
+    : 'No disponible' }}
                 </div>
             </td>
         </tr>
@@ -221,27 +232,27 @@
 
         <tbody>
             @foreach ($bloques as $bloque)
-                <tr>
-                    <td>{{ $bloque['nombre'] ?? '' }}</td>
+                        <tr>
+                            <td>{{ $bloque['nombre'] ?? '' }}</td>
 
-                    <td class="derecha">
-                        {{ $formatear(
-                            $bloque['monto_real']
-                            ?? $bloque['monto_gastado']
-                            ?? 0
-                        ) }}
-                    </td>
+                            <td class="derecha">
+                                {{ $formatear(
+                    $bloque['monto_real']
+                    ?? $bloque['monto_gastado']
+                    ?? 0
+                ) }}
+                            </td>
 
-                    <td class="centro">
-                        {{ $porcentaje(
-                            $bloque['porcentaje_real'] ?? null
-                        ) }}
-                    </td>
+                            <td class="centro">
+                                {{ $porcentaje(
+                    $bloque['porcentaje_real'] ?? null
+                ) }}
+                            </td>
 
-                    <td class="centro">
-                        {{ $bloque['porcentaje_recomendado'] ?? 0 }}%
-                    </td>
-                </tr>
+                            <td class="centro">
+                                {{ $bloque['porcentaje_recomendado'] ?? 0 }}%
+                            </td>
+                        </tr>
             @endforeach
         </tbody>
     </table>
@@ -265,29 +276,29 @@
 
         <tbody>
             @forelse ($detalle as $item)
-                <tr>
-                    <td>
-                        {{ $item['categoria_nombre'] ?? '' }}
-                    </td>
+                        <tr>
+                            <td>
+                                {{ $item['categoria_nombre'] ?? '' }}
+                            </td>
 
-                    <td>
-                        {{ ucfirst(
-                            $item['bloque'] ?? 'Sin clasificar'
-                        ) }}
-                    </td>
+                            <td>
+                                {{ ucfirst(
+                    $item['bloque'] ?? 'Sin clasificar'
+                ) }}
+                            </td>
 
-                    <td class="derecha">
-                        {{ $formatear(
-                            $item['monto_gastado'] ?? 0
-                        ) }}
-                    </td>
+                            <td class="derecha">
+                                {{ $formatear(
+                    $item['monto_gastado'] ?? 0
+                ) }}
+                            </td>
 
-                    <td class="centro">
-                        {{ $porcentaje(
-                            $item['porcentaje_real'] ?? null
-                        ) }}
-                    </td>
-                </tr>
+                            <td class="centro">
+                                {{ $porcentaje(
+                    $item['porcentaje_real'] ?? null
+                ) }}
+                            </td>
+                        </tr>
             @empty
                 <tr>
                     <td colspan="4" class="centro">
