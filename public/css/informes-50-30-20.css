@@ -263,35 +263,155 @@
 .inf-guardado .material-symbols-outlined { color: var(--save); }
 
 /* ==========================================================================
-   GASTOS HORMIGA (complementa los colores/modo oscuro de informes-50-30-20.css)
+   GASTOS HORMIGA
+   Bloque de alerta del informe. Usa los MISMOS tokens del sitio (--line,
+   --surface-container-low, --on-surface-variant, --error) que el resto de
+   la vista, para que herede claro/oscuro sin reglas duplicadas.
    ========================================================================== */
-.gastos-hormiga { border-left: 4px solid #ef4444; }
+/* Doble clase para ganarle a .card (style.css) y a [data-theme="oscuro"] .card */
+.gastos-hormiga.gastos-hormiga {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  border-left: 4px solid var(--error);
+}
+/* theme.css aplica `border-color: var(--line) !important` a .card en oscuro */
+[data-theme="oscuro"] .gastos-hormiga.gastos-hormiga {
+  border-left-color: var(--error) !important;
+}
 
-.gastos-hormiga .gastos-hormiga__encabezado { flex-wrap: wrap; }
-.gastos-hormiga .gastos-hormiga__intro { flex: 1 1 260px; min-width: 0; }
-.gastos-hormiga .gastos-hormiga__nivel {
-  align-self: flex-start;
-  padding: 6px 12px;
-  border: 1px solid currentColor;
-  border-radius: 999px;
+/* ---------- Encabezado ---------- */
+.gastos-hormiga .gastos-hormiga__encabezado {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.gastos-hormiga .gastos-hormiga__icono {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--error) 12%, var(--surface-container-lowest));
   color: var(--error);
-  font-size: .8rem;
-  font-weight: 700;
-  white-space: nowrap;
+}
+.gastos-hormiga .gastos-hormiga__intro { flex: 1 1 260px; min-width: 0; }
+.gastos-hormiga .gastos-hormiga__etiqueta {
+  margin: 0 0 6px;
+  color: var(--error);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.gastos-hormiga .gastos-hormiga__intro > p.mt-1 {
+  margin: 6px 0 0;
+  color: var(--on-surface-variant);
+  font-size: .95rem;
+  line-height: 1.5;
 }
 .gastos-hormiga .gastos-hormiga__criterios {
   margin: 8px 0 0;
+  color: var(--on-surface-variant);
   font-size: .85rem;
+  line-height: 1.5;
+}
+.gastos-hormiga .gastos-hormiga__nivel {
+  align-self: flex-start;
+  flex-shrink: 0;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--error) 32%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--error) 10%, transparent);
   color: var(--error);
-  opacity: .85;
+  font-size: .78rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
+/* ---------- Indicadores ---------- */
+.gastos-hormiga .gastos-hormiga__indicadores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.gastos-hormiga .gastos-hormiga__indicador {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-container-low);
+}
+.gastos-hormiga .gastos-hormiga__indicador span {
+  color: var(--on-surface-variant);
+  font-size: .82rem;
+}
+.gastos-hormiga .gastos-hormiga__indicador strong {
+  color: var(--on-surface);
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Detalle por concepto ---------- */
+.gastos-hormiga .gastos-hormiga__detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.gastos-hormiga .gastos-hormiga__detalle h3 {
+  margin: 0;
+  color: var(--on-surface);
+}
+.gastos-hormiga .gastos-hormiga__lista {
+  display: flex;
+  flex-direction: column;
+}
+.gastos-hormiga .gastos-hormiga__compra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.gastos-hormiga .gastos-hormiga__compra:last-child { border-bottom: 0; }
+.gastos-hormiga .gastos-hormiga__compra-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.gastos-hormiga .gastos-hormiga__compra-info strong {
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}
+.gastos-hormiga .gastos-hormiga__compra-info span {
+  color: var(--on-surface-variant);
+  font-size: .85rem;
+}
+.gastos-hormiga .gastos-hormiga__monto {
+  flex-shrink: 0;
+  color: var(--on-surface);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .gastos-hormiga .gastos-hormiga__barra {
   height: 6px;
-  margin-top: 6px;
+  margin-top: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--error) 14%, transparent);
+  background: var(--surface-container);
 }
 .gastos-hormiga .gastos-hormiga__barra > span {
   display: block;
@@ -300,8 +420,43 @@
   background: var(--error);
   transition: width var(--t-slower, 340ms) var(--ease-quart, ease);
 }
-.gastos-hormiga .gastos-hormiga__compra-info { flex: 1 1 auto; }
 .gastos-hormiga .gastos-hormiga__compra-info .gastos-hormiga__barra { width: 100%; }
+
+/* ---------- Recomendación ---------- */
+.gastos-hormiga .gastos-hormiga__recomendacion {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.gastos-hormiga .gastos-hormiga__recomendacion svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--error);
+}
+.gastos-hormiga .gastos-hormiga__recomendacion strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--on-surface);
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 640px) {
+  .gastos-hormiga { gap: 16px; }
+  .gastos-hormiga .gastos-hormiga__indicadores { grid-template-columns: 1fr; }
+  .gastos-hormiga .gastos-hormiga__compra {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .gastos-hormiga .gastos-hormiga__monto { align-self: flex-end; }
+}
 
 /* ---------- Historial ---------- */
 .inf-filtros {
